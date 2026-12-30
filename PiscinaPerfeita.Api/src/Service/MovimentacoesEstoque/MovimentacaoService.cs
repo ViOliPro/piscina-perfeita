@@ -259,7 +259,8 @@ namespace PiscinaPerfeita.Api.Service.MovimentacoesEstoque
             if (deposito == null)
                 throw new KeyNotFoundException($"Depósito com id {dto.DepositoId} não encontrado.");
 
-            var usuarioId = dto.UsuarioId ?? _user.GetUserId();
+            // O responsável pelo ajuste é sempre quem está executando a contagem.
+            var usuarioId = _user.GetUserId();
             var resultados = new List<ContagemInventarioResultadoDto>();
 
             // Uma contagem física cobre vários produtos de um Depósito como

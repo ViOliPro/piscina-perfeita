@@ -93,7 +93,7 @@ namespace PiscinaPerfeita.Api.Service.Estoques
             var estoque = new Estoque
             {
                 ProdutoId = dto.ProdutoId,
-                UsuarioId = dto.UsuarioId != Guid.Empty ? dto.UsuarioId : _user.GetUserId(),
+                UsuarioId = _user.GetUserId(),
                 DepositoId = dto.DepositoId,
                 QuantidadeAtual = dto.QuantidadeAtual,
                 QuantidadeMinima = dto.QuantidadeMinima ?? 5,
@@ -140,10 +140,12 @@ namespace PiscinaPerfeita.Api.Service.Estoques
                     $"Não foi encontrado um deposito com o id {dto.DepositoId}"
                 );
 
-            var usuarioDb = await _usuarioRepository.GetById(dto.UsuarioId);
+            // O responsável pela alteração é sempre quem está executando a ação.
+            var usuarioId = _user.GetUserId();
+            var usuarioDb = await _usuarioRepository.GetById(usuarioId);
             if (usuarioDb == null)
                 throw new KeyNotFoundException(
-                    $"Não foi encontrado um usuario com o id {dto?.UsuarioId}"
+                    $"Não foi encontrado um usuario com o id {usuarioId}"
                 );
 
             // Bug corrigido: antes, se o DTO não trouxesse QuantidadeMinima/EstoqueIdeal
@@ -162,7 +164,7 @@ namespace PiscinaPerfeita.Api.Service.Estoques
                 QuantidadeAtual = dto.QuantidadeAtual,
                 QuantidadeMinima = quantidadeMinima,
                 EstoqueIdeal = estoqueIdeal,
-                UsuarioId = dto.UsuarioId != Guid.Empty ? dto.UsuarioId : _user.GetUserId(),
+                UsuarioId = usuarioId,
             };
 
             await _estoqueRepository.Update(id, estoqueUpdated);
@@ -174,7 +176,7 @@ namespace PiscinaPerfeita.Api.Service.Estoques
                 QuantidadeMinima = quantidadeMinima,
                 EstoqueIdeal = estoqueIdeal,
                 Deposito = new NomeIdDto(dto.DepositoId, depositoDb.Nome),
-                Usuario = new NomeIdDto(dto.UsuarioId, usuarioDb.Nome),
+                Usuario = new NomeIdDto(usuarioId, usuarioDb.Nome),
 
                 Produto = new ProdutoEstoque
                 {

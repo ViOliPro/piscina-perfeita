@@ -1,6 +1,7 @@
 ﻿using PiscinaPerfeita.Api.Data;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
+using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Models;
 using PiscinaPerfeita.Api.Repository.Locais;
@@ -174,7 +175,7 @@ namespace PiscinaPerfeita.Api.Service.Locais
         {
             var usuarioLogado = await _user.GetCurrentUser();
             if (usuarioLogado.Role != Role.SuperAdmin)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente um SuperAdmin pode alterar ou excluir Locais."
                 );
         }
@@ -195,7 +196,7 @@ namespace PiscinaPerfeita.Api.Service.Locais
             var podeCriar = vinculos.Any(v => v.Perfil == Perfil.Administrador);
 
             if (!podeCriar)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente um SuperAdmin ou um usuário com Perfil Administrador pode criar Locais."
                 );
 
@@ -255,7 +256,7 @@ namespace PiscinaPerfeita.Api.Service.Locais
                 localId
             );
             if (vinculo == null)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Você não tem permissão para acessar este Local."
                 );
         }

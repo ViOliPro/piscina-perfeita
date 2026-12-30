@@ -37,36 +37,22 @@ if (string.IsNullOrWhiteSpace(jwtKey))
 
 var key = Encoding.ASCII.GetBytes(jwtKey);
 
-// Só um proxy reverso listado em "Proxy:KnownProxies" (IPs separados por vírgula)
-// pode informar o IP real do cliente por X-Forwarded-For. Sem essa lista, o
-// header é ignorado e o rate limit usa o IP da conexão direta. Não confiar em
-// qualquer origem evita que um cliente forje o header e troque de IP a cada
-// tentativa de login.
-var proxiesConfiados = new List<System.Net.IPAddress>();
-foreach (
-    var proxy in (builder.Configuration["Proxy:KnownProxies"] ?? string.Empty).Split(
-        ',',
-        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
-    )
-)
-{
-    if (!System.Net.IPAddress.TryParse(proxy, out var ipProxy))
-        throw new InvalidOperationException(
-            $"Proxy:KnownProxies contém um IP inválido: '{proxy}'."
-        );
-
-    proxiesConfiados.Add(ipProxy);
-}
-
+// A API roda atrás do proxy do Render, que anexa o IP do cliente ao fim de
+// X-Forwarded-For. Com ForwardLimit = 1 usamos só esse último valor (o do proxy
+// imediato): o cliente não consegue forjá-lo, porque o valor que ele mandar
+// fica antes do que o Render acrescenta. Por isso não há lista de proxies
+// confiáveis (Proxy:KnownProxies foi removida): a confiança vem do proxy do
+// Render, não de um IP configurado, que mudaria e travaria o login de todos.
+// Premissa: o Render acrescenta o IP ao header em vez de substituí-lo, e a API
+// só é alcançável pelo proxy do Render (não por conexão direta à aplicação).
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Limpar as listas padrão remove o loopback como proxy confiável; a lista
-    // configurada passa a ser a única fonte de confiança.
+    options.ForwardLimit = 1;
+    // Vazias de forma explícita: removem os padrões (loopback) e nenhum peer
+    // fica listado como proxy confiável. Ver comentário acima.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
-    foreach (var ip in proxiesConfiados)
-        options.KnownProxies.Add(ip);
 });
 
 builder
@@ -281,7 +267,10 @@ builder.Services.AddCors(options =>
     );
 });
 
-// Rate limiting — hoje o login não tinha nenhum limite de tentativas.
+// Rate limiting de login e endpoints anônimos sensíveis. A chave é o
+// RemoteIpAddress já resolvido pelo UseForwardedHeaders (último IP de
+// X-Forwarded-For, ver ForwardLimit acima), ou seja, o IP real do cliente
+// atrás do proxy do Render, não o IP do proxy.
 // Em Development o limite é bem mais alto pra não travar os testes manuais.
 
 var loginPermitLimit = builder.Environment.IsDevelopment() ? 1000 : 5;
