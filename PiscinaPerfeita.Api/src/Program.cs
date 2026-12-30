@@ -37,15 +37,36 @@ if (string.IsNullOrWhiteSpace(jwtKey))
 
 var key = Encoding.ASCII.GetBytes(jwtKey);
 
+// Só um proxy reverso listado em "Proxy:KnownProxies" (IPs separados por vírgula)
+// pode informar o IP real do cliente por X-Forwarded-For. Sem essa lista, o
+// header é ignorado e o rate limit usa o IP da conexão direta. Não confiar em
+// qualquer origem evita que um cliente forje o header e troque de IP a cada
+// tentativa de login.
+var proxiesConfiados = new List<System.Net.IPAddress>();
+foreach (
+    var proxy in (builder.Configuration["Proxy:KnownProxies"] ?? string.Empty).Split(
+        ',',
+        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+    )
+)
+{
+    if (!System.Net.IPAddress.TryParse(proxy, out var ipProxy))
+        throw new InvalidOperationException(
+            $"Proxy:KnownProxies contém um IP inválido: '{proxy}'."
+        );
+
+    proxiesConfiados.Add(ipProxy);
+}
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Render não manda uma lista fixa de proxies conhecidos (é dinâmico) —
-    // limpar essas listas é o padrão recomendado quando o proxy está fora
-    // do seu controle direto, senão o middleware rejeita o header por não
-    // reconhecer a origem.
+    // Limpar as listas padrão remove o loopback como proxy confiável; a lista
+    // configurada passa a ser a única fonte de confiança.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
+    foreach (var ip in proxiesConfiados)
+        options.KnownProxies.Add(ip);
 });
 
 builder

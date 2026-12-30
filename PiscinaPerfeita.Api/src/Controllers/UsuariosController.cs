@@ -29,8 +29,10 @@ namespace PiscinaPerfeita.Api.Controllers
         }
 
         // 1. GET: api/clientes (Retorna todos os registros do banco)
+        // Restrito a Administrador: a listagem expõe e-mail e CPF, que o
+        // Visualizador (Policies.Listar) não deve ler.
         [HttpGet]
-        [Authorize(Policy = Policies.Listar)]
+        [Authorize(Policy = Policies.GerenciarUsuario)]
         public async Task<ActionResult<IEnumerable<UsuarioResponseDto>>> Get()
         {
             try

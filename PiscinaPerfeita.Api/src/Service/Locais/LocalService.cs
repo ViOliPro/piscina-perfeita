@@ -167,15 +167,15 @@ namespace PiscinaPerfeita.Api.Service.Locais
             await _localRepository.Delete(id);
         }
 
+        // Alterar e excluir um Local é exclusivo do SuperAdmin. O Perfil do token
+        // reflete só o Local ativo, então um Administrador de um Local poderia
+        // alterar ou excluir qualquer outro Local: por isso o Perfil não entra aqui.
         private async Task GarantirSuperAdmin()
         {
             var usuarioLogado = await _user.GetCurrentUser();
-            if (
-                usuarioLogado.Role != Role.SuperAdmin
-                && usuarioLogado.Perfil != Perfil.Administrador
-            )
+            if (usuarioLogado.Role != Role.SuperAdmin)
                 throw new UnauthorizedAccessException(
-                    "Somente um SuperAdmin pode gerenciar Locais."
+                    "Somente um SuperAdmin pode alterar ou excluir Locais."
                 );
         }
 
