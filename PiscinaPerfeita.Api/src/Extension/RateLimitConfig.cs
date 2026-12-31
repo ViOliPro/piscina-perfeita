@@ -11,17 +11,22 @@ namespace PiscinaPerfeita.Api.Extension
     {
         public static IServiceCollection AddForwardedHeadersConfig(this IServiceCollection services)
         {
-            // A API roda atrás do proxy do Render, que anexa o IP do cliente ao fim de
-            // X-Forwarded-For. Com ForwardLimit = 1 usamos só esse último valor (o do proxy
-            // imediato): o cliente não consegue forjá-lo, porque o valor que ele mandar
-            // fica antes do que o Render acrescenta. Por isso não há lista de proxies
-            // confiáveis (Proxy:KnownProxies foi removida): a confiança vem do proxy do
-            // Render, não de um IP configurado, que mudaria e travaria o login de todos.
-            // Premissa: o Render acrescenta o IP ao header em vez de substituí-lo, e a API
-            // só é alcançável pelo proxy do Render (não por conexão direta à aplicação).
+            // No Render, o tráfego público passa pelo Cloudflare e depois pelo load
+            // balancer do Render. O IP do cliente vem de CF-Connecting-IP, não de
+            // X-Forwarded-For: em produção o último valor de X-Forwarded-For era um IP
+            // interno do Render (10.x), e o primeiro pode ser forjado pelo cliente.
+            // CF-Connecting-IP é confiável porque quem o escreve é o Cloudflare, que
+            // rejeita (403) a requisição pública que já traga esse header.
+            // Exceção: a rede privada do Render não passa pelo Cloudflare, então outro
+            // serviço da mesma rede poderia enviar qualquer valor. No docker-compose não
+            // há Cloudflare: é o Caddy que sobrescreve o header (ver Caddyfile).
+            // Sem o header, vale o IP da conexão.
+            // Não há lista de proxies confiáveis porque o IP do proxy do Render muda, e
+            // fixá-lo travaria o login de todos.
             services.Configure<ForwardedHeadersOptions>(options =>
             {
                 options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.ForwardedForHeaderName = "CF-Connecting-IP";
                 options.ForwardLimit = 1;
                 // Vazias de forma explícita: removem os padrões (loopback) e nenhum peer
                 // fica listado como proxy confiável. Ver comentário acima.
@@ -38,9 +43,8 @@ namespace PiscinaPerfeita.Api.Extension
         )
         {
             // Rate limiting de login e endpoints anônimos sensíveis. A chave é o
-            // RemoteIpAddress já resolvido pelo UseForwardedHeaders (último IP de
-            // X-Forwarded-For, ver ForwardLimit acima), ou seja, o IP real do cliente
-            // atrás do proxy do Render, não o IP do proxy.
+            // RemoteIpAddress já resolvido pelo UseForwardedHeaders (CF-Connecting-IP,
+            // ver acima), ou seja, o IP real do cliente, não o IP do proxy.
             // Em Development o limite é bem mais alto pra não travar os testes manuais.
 
             var loginPermitLimit = environment.IsDevelopment() ? 1000 : 5;

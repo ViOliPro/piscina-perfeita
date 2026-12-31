@@ -71,9 +71,7 @@ public class AuditService : IAuditService
             string? ip = entry.IpAddress;
             if (string.IsNullOrEmpty(ip) && ctx != null)
             {
-                ip =
-                    ctx.Connection.RemoteIpAddress?.ToString()
-                    ?? ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+                ip = ctx.Connection.RemoteIpAddress?.ToString();
             }
 
             string? path = entry.Path ?? request?.Path.Value;
