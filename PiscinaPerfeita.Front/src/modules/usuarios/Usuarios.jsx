@@ -677,14 +677,17 @@ export default function Usuarios() {
           >
             Locais
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => abrirModal(r)}
-            permission={PERMISSIONS.USUARIOS.EDIT}
-          >
-            Editar
-          </Button>
+          {/* Espelha a API: a conta de um SuperAdmin, só outro SuperAdmin altera. */}
+          {(logadoEhSuperAdmin || r.role !== ROLES.ADMIN) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => abrirModal(r)}
+              permission={PERMISSIONS.USUARIOS.EDIT}
+            >
+              Editar
+            </Button>
+          )}
           <Button
             variant="danger"
             size="sm"

@@ -154,6 +154,15 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
             var getPassword = await _usuariosRepository.GetPasswordById(id);
 
+            // Primeiro o tenant: alvo de outro Local dá 404. Uma negação antes
+            // disso confirmaria que a conta existe.
+            await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
+
+            if (usuario.Role == Role.SuperAdmin && !_user.IsSuperAdmin())
+                throw new PermissaoNegadaException(
+                    "Somente um SuperAdmin pode alterar a conta de outro SuperAdmin."
+                );
+
             var usuarioLogado = await _user.GetCurrentUser();
             if (dto.Role.HasValue)
             {
@@ -162,8 +171,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                     new UsuarioRequestDto { Role = dto.Role.Value }
                 );
             }
-
-            await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
 
             // A conta vale para todos os Locais: quem troca o e-mail ou a senha
             // de outra pessoa consegue entrar como ela em Locais que não
