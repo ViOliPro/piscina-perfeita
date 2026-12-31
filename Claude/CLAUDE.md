@@ -59,7 +59,7 @@ Os testes automatizados cobrem só a API; o front não tem testes. Validar mudan
 - Código de domínio, nomes de entidades e mensagens ao usuário em **português**, como no restante do código. Mantenha o estilo existente.
 - Comentários explicam o *porquê* da regra. Evite comentário que só repete o código.
 - Commits e PRs: mensagens curtas em português ou inglês, no estilo do histórico (`git log`).
-- Deploy: push em `main` dispara GitHub Actions que chamam o deploy hook do Render (API se `PiscinaPerfeita.Api/**` mudou; front se `PiscinaPerfeita.Front/**` mudou). Mudanças só em `Docs/` ou `Claude/` não disparam deploy.
+- Deploy: o próprio Render publica a cada commit em `main` (Auto-Deploy). Os workflows em `.github/workflows/` só validam o build e não chamam o deploy hook, para não publicar duas vezes.
 
 ## Cuidados
 

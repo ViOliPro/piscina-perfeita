@@ -1,4 +1,6 @@
-name: Deploy - PiscinaPerfeita Front
+# Só valida o build. O deploy é disparado pelo próprio Render a cada commit em
+# main (Auto-Deploy); chamar também o deploy hook aqui publicava duas vezes.
+name: Build - PiscinaPerfeita Front
 
 on:
   push:
@@ -7,7 +9,7 @@ on:
       - 'PiscinaPerfeita.Front/**' # Executa apenas quando a pasta do Front mudar
 
 jobs:
-  build-and-deploy-front:
+  build-front:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do código
@@ -25,7 +27,3 @@ jobs:
         run: |
           yarn install
           yarn build
-
-      - name: Disparar Deploy no Render (Front)
-        run: |
-          curl -X POST "${{ secrets.RENDER_FRONT_DEPLOY_HOOK }}"

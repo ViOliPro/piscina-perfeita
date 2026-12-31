@@ -1,4 +1,6 @@
-name: Deploy - PiscinaPerfeita API
+# Só valida o build. O deploy é disparado pelo próprio Render a cada commit em
+# main (Auto-Deploy); chamar também o deploy hook aqui publicava duas vezes.
+name: Build - PiscinaPerfeita API
 
 on:
   push:
@@ -7,7 +9,7 @@ on:
       - 'PiscinaPerfeita.Api/**' # Executa apenas quando a pasta da API mudar
 
 jobs:
-  build-and-deploy-api:
+  build-api:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do código
@@ -16,7 +18,3 @@ jobs:
       - name: Validar Build da imagem Docker
         run: |
           docker build -f ./PiscinaPerfeita.Api/Dockerfile -t piscina-api:test ./PiscinaPerfeita.Api
-
-      - name: Disparar Deploy no Render (API)
-        run: |
-          curl -X POST "${{ secrets.RENDER_API_DEPLOY_HOOK }}"
