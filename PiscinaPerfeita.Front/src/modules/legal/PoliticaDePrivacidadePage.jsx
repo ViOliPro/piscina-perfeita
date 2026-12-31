@@ -81,6 +81,10 @@ export default function PoliticaDePrivacidadePage() {
         apagado quando a conta desse e-mail é excluída.
       </p>
       <p style={pStyle}>
+        <strong>CPF:</strong> não pedimos o seu CPF. Contas antigas podem ter
+        um CPF informado antes, que continua guardado até a exclusão da conta.
+      </p>
+      <p style={pStyle}>
         <strong>Registros de auditoria:</strong> guardamos registros das
         tentativas de login com e-mail e senha, com ou sem sucesso, e de ações
         relevantes feitas no sistema. Eles podem conter data e hora, a ação
@@ -132,8 +136,8 @@ export default function PoliticaDePrivacidadePage() {
 
       <h2 style={h2Style}>O que acontece quando a conta é excluída</h2>
       <p style={pStyle}>
-        Apagamos do cadastro o nome, o e-mail, o CPF e a senha, de forma
-        irreversível. São mantidos:
+        Apagamos do cadastro o nome, o e-mail, a senha e o CPF, se houver, de
+        forma irreversível. São mantidos:
       </p>
       <ul style={ulStyle}>
         <li>

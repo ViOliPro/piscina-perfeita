@@ -119,7 +119,7 @@ export function fromApiUsuarioList(rawList) {
 /**
  * Usuario (front)  →  UsuarioRequestDto (criação) / UsuarioRequestUpdateDto (edição)
  * senhaHash é enviado como "Password" — o backend faz o hash com BCrypt.
- * cpf, perfil e localId só são consumidos pelo backend na criação
+ * perfil e localId só são consumidos pelo backend na criação
  * (UsuarioRequestUpdateDto não os possui); enviá-los numa atualização é
  * inofensivo, pois o model binding do ASP.NET simplesmente os ignora.
  */
@@ -128,13 +128,11 @@ export function toApiUsuario({
   email,
   senhaHash,
   role,
-  cpf,
   perfil,
   localId,
 }) {
   const dto = { Nome: nome, Email: email, Role: role ?? 1 };
   if (senhaHash) dto.senhaHash = senhaHash; // nome do campo no request dto
-  if (cpf) dto.Cpf = cpf;
   if (perfil !== undefined && perfil !== null && perfil !== "")
     dto.Perfil = parseInt(perfil);
   if (localId) dto.LocalId = localId;
@@ -822,10 +820,8 @@ export function toApiGoogleLogin({ idToken }) {
 }
 
 /**
- * CompletarConviteGoogleRequest — Cpf é opcional por enquanto.
+ * CompletarConviteGoogleRequest
  */
-export function toApiCompletarConviteGoogle({ idToken, cpf, aceiteTermos }) {
-  const dto = { IdToken: idToken, AceiteTermos: !!aceiteTermos };
-  if (cpf) dto.Cpf = cpf;
-  return dto;
+export function toApiCompletarConviteGoogle({ idToken, aceiteTermos }) {
+  return { IdToken: idToken, AceiteTermos: !!aceiteTermos };
 }

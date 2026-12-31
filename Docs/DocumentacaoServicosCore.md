@@ -68,6 +68,7 @@ Cria um usuário novo e também cria o vínculo `UsuarioLocal`.
 
 Regras relevantes:
 
+- o CPF não é pedido nem gravado, aqui e nos convites; se vier na requisição, é ignorado;
 - apenas `SuperAdmin` pode criar outro `SuperAdmin`;
 - um administrador comum cria usuários dentro do seu local atual;
 - o `SuperAdmin` pode definir vínculo direto com um local específico ou deixar o vínculo pendente.
@@ -78,7 +79,10 @@ Atualiza dados do usuário com cuidado de segurança.
 
 - não permite que o usuário altere sua própria role;
 - preserva `SenhaHash` caso não tenha sido enviada;
-- reinvalida `SecurityStamp` quando o e-mail muda.
+- só o `SuperAdmin` ou a própria pessoa troca e-mail e senha; o Administrador recebe 403. Reenviar o e-mail atual, com outra caixa ou espaços nas pontas, não conta como troca e o valor gravado é mantido;
+- reinvalida `SecurityStamp` quando o e-mail muda em "Meu perfil".
+
+`UpdateMyProfileAsync` ("Meu perfil") altera só nome e e-mail: a senha e o CPF já gravados são mantidos, e a resposta traz os dados salvos.
 
 #### Delete
 
