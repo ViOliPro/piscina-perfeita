@@ -36,7 +36,6 @@ import {
   estoqueService,
 } from "../../config/services.js";
 import { UNIDADES_LANCAMENTO } from "../../config/index.js";
-import { useAuth } from "../../context/AuthContext.jsx";
 import { getLocalDateTimeInput } from "../../utils/getLocalDateTimeInput.js";
 import ProtecaoDeRota from "../../helpers/ProtecaoDeRota.jsx";
 import { PERMISSIONS } from "../../helpers/Permissions.js";
@@ -272,7 +271,6 @@ function AplicacaoForm({
 // Módulo principal
 // ----------------------------------------------------------
 export default function Aplicacoes({ prefill, onPrefillConsumed }) {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -373,10 +371,7 @@ export default function Aplicacoes({ prefill, onPrefillConsumed }) {
     try {
       setSaving(true);
       setError(null);
-      await aplicacaoProdutoService.criar({
-        ...dto,
-        usuarioId: user?.userId,
-      });
+      await aplicacaoProdutoService.criar(dto);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["aplicacoes"] }),
         queryClient.invalidateQueries({ queryKey: ["estoques"] }),

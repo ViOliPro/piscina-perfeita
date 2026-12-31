@@ -1,6 +1,7 @@
 using PiscinaPerfeita.Api.Data;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
+using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Models;
 using PiscinaPerfeita.Api.Repository.Locais;
@@ -89,6 +90,8 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
             if (localId.HasValue && vinculosExistentes.Any(v => v.LocalId == localId))
                 throw new InvalidOperationException("Este usuário já está cadastrado neste local");
 
+            await GarantirVinculoPermitidoParaAdministrador(dto.UsuarioId, localId, vinculosExistentes);
+
             var newUser = new UsuarioLocal
             {
                 UsuarioId = dto.UsuarioId,
@@ -130,7 +133,17 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
             if (localId.HasValue)
                 await GarantirLocalExiste(localId.Value);
 
+            // Trocar o usuário de um vínculo existente segue a mesma regra de Create;
+            // sem isso, Update viraria uma forma de vincular qualquer GUID.
+            if (dto.UsuarioId != usuario.UsuarioId)
+                await GarantirVinculoPermitidoParaAdministrador(
+                    dto.UsuarioId,
+                    localId,
+                    await _usuariosLocalRepository.GetAllByUserId(dto.UsuarioId)
+                );
+
             var perfilMudou = usuario.Perfil != dto.Perfil;
+            var usuarioMudou = dto.UsuarioId != usuario.UsuarioId;
 
             var newUser = new UsuarioLocal
             {
@@ -154,6 +167,15 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 // o perfil errado continuaria válido por até 1h.
                 if (perfilMudou)
                     await _usuarioRepository.RotateSecurityStamp(dto.UsuarioId);
+
+                // Trocar o UsuarioId do vínculo tira o acesso do usuário antigo
+                // a esse Local. O perfil vem do JWT, então o token dele continuaria
+                // válido por até 1h sem essa rotação. Os dois usuários são rotacionados.
+                if (usuarioMudou)
+                {
+                    await _usuarioRepository.RotateSecurityStamp(usuario.UsuarioId);
+                    await _usuarioRepository.RotateSecurityStamp(dto.UsuarioId);
+                }
             });
 
             return new UsuarioLocalResponseDto
@@ -191,12 +213,12 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 return localIdDoDto;
 
             if (usuarioLogado.Perfil != Perfil.Administrador)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente um SuperAdmin ou um Administrador pode gerenciar vínculos entre usuários e locais."
                 );
 
             if (usuarioLogado.LocalId == null || usuarioLogado.LocalId == Guid.Empty)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Selecione um Local ativo para gerenciar vínculos de usuários."
                 );
 
@@ -229,18 +251,52 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 throw new KeyNotFoundException($"Usuário com id {id} não encontrado.");
 
             if (usuario.EhAdministradorPai)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente o SuperAdmin pode alterar ou remover o vínculo do Administrador responsável por este Local."
                 );
 
             return usuario;
         }
 
+        // Administrador só vincula diretamente um usuário que já faz parte de
+        // outro Local que ele mesmo administra. Usuário novo entra pelo convite
+        // (UsuarioService.CriarConvite), que força o LocalId ao Local de quem
+        // convida. Sem essa checagem, qualquer GUID conhecido entraria no Local
+        // sem convite nem consentimento. SuperAdmin não passa por aqui.
+        private async Task GarantirVinculoPermitidoParaAdministrador(
+            Guid usuarioId,
+            Guid? localId,
+            List<UsuarioLocalResponseDto> vinculosDoAlvo
+        )
+        {
+            var usuarioLogado = await _user.GetCurrentUser();
+            if (usuarioLogado.Role == Role.SuperAdmin)
+                return;
+
+            var locaisAdministrados = (
+                await _usuariosLocalRepository.GetAllByUserId(_user.GetUserId())
+            )
+                .Where(v => v.Perfil == Perfil.Administrador && v.LocalId.HasValue)
+                .Select(v => v.LocalId!.Value)
+                .ToHashSet();
+
+            var compartilhaLocalAdministrado = vinculosDoAlvo.Any(v =>
+                v.LocalId.HasValue
+                && v.LocalId != localId
+                && locaisAdministrados.Contains(v.LocalId.Value)
+            );
+
+            if (!compartilhaLocalAdministrado)
+                throw new PermissaoNegadaException(
+                    "Só é possível vincular diretamente um usuário que já faz parte de outro Local seu. Para incluir um usuário novo, envie um convite."
+                );
+        }
+
         private async Task GarantirSuperAdmin()
         {
             var usuarioLogado = await _user.GetCurrentUser();
             if (usuarioLogado.Role != Role.SuperAdmin)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente um SuperAdmin pode executar esta ação."
                 );
         }

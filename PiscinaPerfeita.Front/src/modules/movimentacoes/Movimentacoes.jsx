@@ -42,7 +42,6 @@ import {
 import { getLocalDateTimeInput } from "../../utils/getLocalDateTimeInput.js";
 import { PERMISSIONS } from "../../helpers/Permissions.js";
 import ProtecaoDeRota from "../../helpers/ProtecaoDeRota.jsx";
-import { useUsuariosSelecionaveis } from "../../hooks/useUsuariosSelecionaveis.js";
 
 // Cor do badge por tipo — entradas em azul, saídas em roxo/vermelho,
 // ajuste em amarelo (é sempre gerado automaticamente, nunca manual).
@@ -59,8 +58,6 @@ function corDoTipo(tipo) {
 function MovimentacaoForm({
   piscinas,
   produtos,
-  usuarios,
-  podeVerUsuario,
   depositos,
   onSubmit,
   onCancel,
@@ -71,7 +68,6 @@ function MovimentacaoForm({
     piscinaId: "",
     produtoId: "",
     depositoId: "",
-    usuarioId: "",
     tipoMovimentacao: String(TIPO_MOVIMENTACAO.ENTRADA),
     quantidade: "",
     unidadeLancamento: "",
@@ -113,16 +109,10 @@ function MovimentacaoForm({
     onSubmit({
       ...form,
       piscinaId: form.piscinaId || null,
-      // Operador/Visualizador nunca enviam usuarioId — mesmo que o campo
-      // nunca apareça na UI para esses perfis, garantimos aqui que o
-      // payload nunca carregue um valor residual.
-      usuarioId: podeVerUsuario ? form.usuarioId || null : null,
       tipoMovimentacao: tipoNum,
       quantidade: parseFloat(form.quantidade),
     });
   }
-
-  const podeMostrar = podeVerUsuario;
 
   return (
     <form onSubmit={handleSubmit}>
@@ -222,22 +212,6 @@ function MovimentacaoForm({
           </select>
         </FormField>
 
-        {podeMostrar && (
-          <FormField label="Responsável">
-            <select
-              style={inputStyle}
-              value={form.usuarioId}
-              onChange={set("usuarioId")}
-            >
-              <option value="">Selecione o usuário</option>
-              {usuarios.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
         <FormField label="Data e hora *">
           <input
             required
@@ -282,7 +256,6 @@ function MovimentacaoForm({
 // ----------------------------------------------------------
 export default function Movimentacoes() {
   const queryClient = useQueryClient();
-  const { usuarios, podeVerUsuario } = useUsuariosSelecionaveis();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -511,8 +484,6 @@ export default function Movimentacoes() {
           <MovimentacaoForm
             piscinas={piscinas}
             produtos={produtos}
-            usuarios={usuarios}
-            podeVerUsuario={podeVerUsuario}
             depositos={depositos}
             estoques={estoques}
             onSubmit={handleSave}

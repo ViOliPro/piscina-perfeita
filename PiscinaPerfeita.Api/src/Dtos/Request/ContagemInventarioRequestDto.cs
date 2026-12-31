@@ -11,8 +11,6 @@ namespace PiscinaPerfeita.Api.Dtos.Request
         [Required(ErrorMessage = "O ID do depósito é obrigatório.")]
         public Guid DepositoId { get; set; }
 
-        public Guid? UsuarioId { get; set; }
-
         [Required(ErrorMessage = "Informe ao menos um item de contagem.")]
         [MinLength(1, ErrorMessage = "Informe ao menos um item de contagem.")]
         public List<ContagemInventarioItemRequestDto> Itens { get; set; } = new();

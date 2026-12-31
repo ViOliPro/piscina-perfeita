@@ -419,7 +419,6 @@ export function fromApiQualidadeAgua(raw) {
 
 export function toApiAnalise({
   piscinaId,
-  usuarioId,
   dataAnalise,
   ph,
   cloroLivre,
@@ -430,7 +429,6 @@ export function toApiAnalise({
 }) {
   return {
     PiscinaId: piscinaId,
-    UsuarioId: usuarioId,
     DataAnalise: dataAnalise,
     Ph: ph != null ? parseFloat(ph) : null,
     CloroLivre: cloroLivre != null ? parseFloat(cloroLivre) : null,
@@ -514,8 +512,6 @@ export function fromApiEstoqueList(rawList) {
 export function toApiEstoque({
   produtoId,
   produto,
-  usuarioId,
-  usuario,
   deposito,
   depositoId,
   quantidadeAtual,
@@ -524,7 +520,6 @@ export function toApiEstoque({
 }) {
   return {
     ProdutoId: produtoId ?? produto?.id,
-    UsuarioId: usuarioId ?? usuario?.id,
     DepositoId: depositoId ?? deposito?.id,
     QuantidadeAtual:
       quantidadeAtual != null ? parseFloat(quantidadeAtual) : null,
@@ -593,7 +588,6 @@ export function fromApiMovimentacaoList(rawList) {
 export function toApiMovimentacao({
   piscinaId,
   produtoId,
-  usuarioId,
   depositoId,
   tipoMovimentacao,
   quantidade,
@@ -604,7 +598,6 @@ export function toApiMovimentacao({
   return {
     PiscinaId: piscinaId || null,
     ProdutoId: produtoId,
-    UsuarioId: usuarioId,
     DepositoId: depositoId,
     TipoMovimentacao: tipoMovimentacao != null ? parseInt(tipoMovimentacao) : 0,
     Quantidade: quantidade != null ? parseFloat(quantidade) : null,
@@ -738,7 +731,6 @@ export function toApiAplicacaoProduto({
   piscinaId,
   produtoId,
   depositoId,
-  usuarioId,
   analiseId,
   quantidade,
   unidadeLancamento,
@@ -749,7 +741,6 @@ export function toApiAplicacaoProduto({
     PiscinaId: piscinaId,
     ProdutoId: produtoId,
     DepositoId: depositoId,
-    UsuarioId: usuarioId || null,
     AnaliseId: analiseId || null,
     Quantidade: quantidade != null ? parseFloat(quantidade) : null,
     UnidadeLancamento: unidadeLancamento || null,

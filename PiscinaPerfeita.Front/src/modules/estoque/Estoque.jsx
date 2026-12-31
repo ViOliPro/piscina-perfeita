@@ -30,7 +30,6 @@ import { qk } from "../../helpers/queryKeys.js";
 import { ESTOQUE_LIMITES, APP_META } from "../../config/index.js";
 import { PERMISSIONS } from "../../helpers/Permissions.js";
 import ProtecaoDeRota from "../../helpers/ProtecaoDeRota.jsx";
-import { useUsuariosSelecionaveis } from "../../hooks/useUsuariosSelecionaveis.js";
 
 // ----------------------------------------------------------
 // Helpers
@@ -76,8 +75,6 @@ function usaEstimativaPadrao(item) {
 function EstoqueForm({
   piscinas,
   produtos,
-  usuarios,
-  podeVerUsuario,
   depositos,
   onSubmit,
   onCancel,
@@ -88,7 +85,6 @@ function EstoqueForm({
   const [form, setForm] = useState(() => ({
     piscinaId: initial?.piscinaId ?? initial?.piscina?.id ?? "",
     produtoId: initial?.produtoId ?? initial?.produto?.id ?? "",
-    usuarioId: initial?.usuarioId ?? initial?.usuario?.id ?? null,
     depositoId: initial?.depositoId ?? initial?.deposito?.id ?? "",
     quantidadeAtual: initial?.quantidadeAtual ?? "",
     quantidadeMinima: initial?.quantidadeMinima ?? "",
@@ -115,10 +111,6 @@ function EstoqueForm({
       quantidadeAtual: parseFloat(form.quantidadeAtual) || 0,
       quantidadeMinima,
       estoqueIdeal,
-      // Operador/Visualizador nunca enviam usuarioId — mesmo que o campo
-      // nunca apareça na UI para esses perfis, garantimos aqui que o
-      // payload nunca carregue um valor residual.
-      usuarioId: podeVerUsuario ? form.usuarioId || null : null,
     });
   }
 
@@ -168,22 +160,6 @@ function EstoqueForm({
             onChange={set("quantidadeAtual")}
           />
         </FormField>
-        {podeVerUsuario && (
-          <FormField label="Responsável">
-            <select
-              style={inputStyle}
-              value={form.usuarioId ?? form?.usuario?.id}
-              onChange={set("usuarioId")}
-            >
-              <option value="">Selecione o usuário</option>
-              {usuarios.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
         <FormField label="Estoque mínimo *">
           <input
             required
@@ -447,7 +423,6 @@ function PedidoOrcamento({ estoques, depositos }) {
 // ----------------------------------------------------------
 export default function Estoque() {
   const queryClient = useQueryClient();
-  const { usuarios, podeVerUsuario } = useUsuariosSelecionaveis();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState({ open: false, editing: null });
@@ -659,8 +634,6 @@ export default function Estoque() {
               initial={modal.editing}
               piscinas={piscinas}
               produtos={produtos}
-              usuarios={usuarios}
-              podeVerUsuario={podeVerUsuario}
               depositos={depositos}
               onSubmit={handleSave}
               onCancel={() => setModal({ open: false, editing: null })}

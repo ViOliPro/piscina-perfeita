@@ -13,8 +13,6 @@ namespace PiscinaPerfeita.Api.Dtos.Request
         [Required(ErrorMessage = "O ID do depósito é obrigatório.")]
         public Guid DepositoId { get; set; }
 
-        public Guid? UsuarioId { get; set; }
-
         // Análise que motivou esta aplicação (opcional).
         public Guid? AnaliseId { get; set; }
 

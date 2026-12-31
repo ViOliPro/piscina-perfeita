@@ -167,8 +167,10 @@ function LocalForm({ initial, onSubmit, onCancel, loading }) {
 // ----------------------------------------------------------
 export default function Locais() {
   const { user, switchLocal } = useAuth();
-  // Gestão (criar/editar/excluir) de Locais é restrita a SuperAdmin no
-  // backend (LocalService.GarantirSuperAdmin) — o front só espelha isso na UI.
+  // Editar e excluir Locais é restrito a SuperAdmin no backend
+  // (LocalService.GarantirSuperAdmin). O Perfil Administrador só cria Locais,
+  // então os botões de editar/excluir dependem só de ehSuperAdmin. O role vem
+  // do login (user.role, mapeado em config/mappers.js; ausente = Usuário).
   const ehSuperAdmin = (user?.role ?? user?.Role) === ROLES.ADMIN;
   const ehPerfilAdmin = (user?.perfil ?? user?.Perfil) === PERFIS.ADMINISTRADOR;
 
@@ -245,7 +247,7 @@ export default function Locais() {
       render: (_, r) => [r.cidade, r.estado].filter(Boolean).join("/") || "—",
     },
     { key: "telefone", label: "Telefone", render: (v) => v || "—" },
-    ...(ehSuperAdmin || ehPerfilAdmin
+    ...(ehSuperAdmin
       ? [
           {
             key: "_acoes",

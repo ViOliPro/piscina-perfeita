@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using PiscinaPerfeita.Api.Authorization;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
+using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Service.UsuariosLocal;
 
 namespace PiscinaPerfeita.Api.Controllers
@@ -31,6 +32,10 @@ namespace PiscinaPerfeita.Api.Controllers
                 var vinculos = await _usuariosLocaisService.Show();
                 return Ok(vinculos);
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
@@ -47,6 +52,10 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 var meusLocais = await _usuariosLocaisService.GetMeusLocais();
                 return Ok(meusLocais);
+            }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -67,6 +76,10 @@ namespace PiscinaPerfeita.Api.Controllers
                 var vinculos = await _usuariosLocaisService.GetByUsuario(usuarioId);
                 return Ok(vinculos);
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
@@ -86,6 +99,10 @@ namespace PiscinaPerfeita.Api.Controllers
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new { message = ex.Message });
+            }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -112,6 +129,10 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 return NotFound(new { message = ex.Message });
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
@@ -137,6 +158,10 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 return NotFound(new { message = ex.Message });
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
@@ -156,6 +181,10 @@ namespace PiscinaPerfeita.Api.Controllers
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new { message = ex.Message });
+            }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {

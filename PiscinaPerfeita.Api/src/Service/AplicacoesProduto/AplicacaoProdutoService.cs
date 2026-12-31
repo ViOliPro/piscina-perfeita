@@ -76,7 +76,10 @@ namespace PiscinaPerfeita.Api.Service.AplicacoesProduto
         // dá baixa no Estoque do Depósito de onde o produto saiu.
         public async Task<AplicacaoProdutoResponseDto> Create(AplicacaoProdutoRequestDto dto)
         {
-            var usuarioId = dto.UsuarioId ?? _user.GetUserId();
+            // O responsável pela aplicação é sempre o usuário autenticado: aceitar
+            // UsuarioId do cliente permitia atribuir a aplicação (e a baixa de estoque)
+            // a outra pessoa.
+            var usuarioId = _user.GetUserId();
 
             var piscina = await _piscinaRepository.GetById(dto.PiscinaId);
             if (piscina == null)

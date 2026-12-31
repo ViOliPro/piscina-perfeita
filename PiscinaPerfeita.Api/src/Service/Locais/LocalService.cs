@@ -1,6 +1,7 @@
 ﻿using PiscinaPerfeita.Api.Data;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
+using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Models;
 using PiscinaPerfeita.Api.Repository.Locais;
@@ -167,15 +168,15 @@ namespace PiscinaPerfeita.Api.Service.Locais
             await _localRepository.Delete(id);
         }
 
+        // Alterar e excluir um Local é exclusivo do SuperAdmin. O Perfil do token
+        // reflete só o Local ativo, então um Administrador de um Local poderia
+        // alterar ou excluir qualquer outro Local: por isso o Perfil não entra aqui.
         private async Task GarantirSuperAdmin()
         {
             var usuarioLogado = await _user.GetCurrentUser();
-            if (
-                usuarioLogado.Role != Role.SuperAdmin
-                && usuarioLogado.Perfil != Perfil.Administrador
-            )
-                throw new UnauthorizedAccessException(
-                    "Somente um SuperAdmin pode gerenciar Locais."
+            if (usuarioLogado.Role != Role.SuperAdmin)
+                throw new PermissaoNegadaException(
+                    "Somente um SuperAdmin pode alterar ou excluir Locais."
                 );
         }
 
@@ -195,7 +196,7 @@ namespace PiscinaPerfeita.Api.Service.Locais
             var podeCriar = vinculos.Any(v => v.Perfil == Perfil.Administrador);
 
             if (!podeCriar)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente um SuperAdmin ou um usuário com Perfil Administrador pode criar Locais."
                 );
 
@@ -255,7 +256,7 @@ namespace PiscinaPerfeita.Api.Service.Locais
                 localId
             );
             if (vinculo == null)
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Você não tem permissão para acessar este Local."
                 );
         }

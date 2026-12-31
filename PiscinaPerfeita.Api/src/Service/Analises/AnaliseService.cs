@@ -76,7 +76,8 @@ namespace PiscinaPerfeita.Api.Service.Analises
             var analise = new Analise
             {
                 PiscinaId = dto.PiscinaId,
-                UsuarioId = dto.UsuarioId ?? _user.GetUserId(),
+                // O responsável pela análise é sempre quem está registrando.
+                UsuarioId = _user.GetUserId(),
                 Ph = dto.Ph ?? null,
                 CloroLivre = dto.CloroLivre ?? null,
                 Alcalinidade = dto.Alcalinidade ?? null,
