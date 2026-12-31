@@ -80,4 +80,50 @@ public class PerfilPolicyTests
             .Single();
         Assert.Equal(Policies.GerenciarUsuario, atributo.Policy);
     }
+
+    // Auditoria expõe IP e e-mail: só Administrador e SuperAdmin.
+    [Theory]
+    [InlineData(Perfil.Administrador, true)]
+    [InlineData(Perfil.Operador, false)]
+    [InlineData(Perfil.Visualizador, false)]
+    public async Task VisualizarAuditoria_PorPerfil_AutorizaSomenteAdministrador(
+        Perfil perfil,
+        bool autoriza
+    )
+    {
+        var contexto = await AvaliarAsync(
+            Policies.VisualizarAuditoria,
+            UsuarioComPerfil(perfil.ToString())
+        );
+
+        Assert.Equal(autoriza, contexto.HasSucceeded);
+    }
+
+    // Sem perfil no token: quem autoriza é o papel SuperAdmin.
+    [Fact]
+    public async Task VisualizarAuditoria_SuperAdmin_Autoriza()
+    {
+        var superAdmin = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                new[] { new Claim(ClaimTypes.Role, nameof(Role.SuperAdmin)) },
+                "teste"
+            )
+        );
+
+        var contexto = await AvaliarAsync(Policies.VisualizarAuditoria, superAdmin);
+
+        Assert.True(contexto.HasSucceeded);
+    }
+
+    [Fact]
+    public void List_AuditLogs_ExigePoliticaVisualizarAuditoria()
+    {
+        var atributo = typeof(AuditLogsController)
+            .GetMethod(nameof(AuditLogsController.List))!
+            .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: false)
+            .Cast<AuthorizeAttribute>()
+            .Single();
+
+        Assert.Equal(Policies.VisualizarAuditoria, atributo.Policy);
+    }
 }

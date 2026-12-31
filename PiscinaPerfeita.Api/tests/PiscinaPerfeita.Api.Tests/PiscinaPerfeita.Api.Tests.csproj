@@ -17,6 +17,10 @@
     </PackageReference>
     <PackageReference Include="Moq" Version="4.20.72" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.9" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.9" />
+    <!-- Pin explícito: o Sqlite 10.0.9 puxa SQLitePCLRaw 2.1.11, com vulnerabilidade
+         conhecida (GHSA-2m69-gcr7-jv3q). Só os testes usam SQLite. -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
   </ItemGroup>
 
   <ItemGroup>

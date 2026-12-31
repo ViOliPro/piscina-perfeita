@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Moq;
 using PiscinaPerfeita.Api.Extension;
 using Xunit;
 
@@ -30,17 +31,25 @@ public class RateLimitConfigTests
     private const string IpConexao = "10.0.0.1";
     private const string OutroIpConexao = "10.0.0.2";
 
+    // Ambiente explícito: o do host pode ser trocado por ASPNETCORE_ENVIRONMENT, e em
+    // Development os limites são outros.
+    private static IHostEnvironment Ambiente(string nome)
+    {
+        var ambiente = new Mock<IHostEnvironment>();
+        ambiente.SetupGet(a => a.EnvironmentName).Returns(nome);
+        return ambiente.Object;
+    }
+
     private static async Task<IHost> CriarHost() =>
         await new HostBuilder()
-            .UseEnvironment(Environments.Production)
             .ConfigureWebHost(web =>
                 web.UseTestServer()
                     .ConfigureServices(
-                        (context, services) =>
+                        services =>
                         {
                             services.AddRouting();
                             services.AddForwardedHeadersConfig();
-                            services.AddRateLimitConfig(context.HostingEnvironment);
+                            services.AddRateLimitConfig(Ambiente(Environments.Production));
                         }
                     )
                     .Configure(app =>
