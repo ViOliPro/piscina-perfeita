@@ -54,7 +54,8 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
           senha: "",
         }
       : {
-          modo: "completo", // "completo" | "convite"
+          // "completo" | "convite" — criar conta com senha é só do SuperAdmin.
+          modo: logadoEhSuperAdmin ? "completo" : "convite",
           nome: "",
           email: "",
           role: String(ROLES.USER),
@@ -101,7 +102,20 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
   return (
     <form onSubmit={handleSubmit}>
       <FormGrid>
-        {!isEdit && (
+        {!isEdit && !logadoEhSuperAdmin && (
+          <p
+            style={{
+              gridColumn: "1 / -1",
+              margin: 0,
+              fontSize: 13,
+              color: "#5a6b7a",
+            }}
+          >
+            Enviaremos um convite por e-mail. A pessoa define o próprio nome e
+            a senha pelo link.
+          </p>
+        )}
+        {!isEdit && logadoEhSuperAdmin && (
           <FormField label="Como cadastrar *" fullWidth>
             <select
               style={inputStyle}

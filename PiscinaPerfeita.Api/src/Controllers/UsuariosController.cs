@@ -71,7 +71,8 @@ namespace PiscinaPerfeita.Api.Controllers
             }
         }
 
-        // 3. POST: api/clientes (Insere um dado novo que aparecerá no pgAdmin)
+        // 3. POST: api/usuarios — cria a conta já com senha. Só o SuperAdmin
+        // (ver UsuarioService.Create); o Administrador usa o convite, abaixo.
         [HttpPost]
         [Authorize(Policy = Policies.GerenciarUsuario)]
         public async Task<ActionResult<UsuarioResponseDto>> Create(UsuarioRequestDto dto)
@@ -90,6 +91,10 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
@@ -97,9 +102,8 @@ namespace PiscinaPerfeita.Api.Controllers
         }
 
         // POST: api/usuarios/convites — gera um convite por link em vez de
-        // cadastrar o usuário direto (mesma regra de permissão do Create:
-        // só um SuperAdmin pode convidar outro SuperAdmin; um Administrador
-        // só convida gente pro seu próprio Local).
+        // cadastrar o usuário direto. Só um SuperAdmin pode convidar outro
+        // SuperAdmin; um Administrador só convida gente pro seu próprio Local.
         [HttpPost("convites")]
         [Authorize(Policy = Policies.GerenciarUsuario)]
         public async Task<ActionResult<ConviteResponseDto>> CriarConvite(ConviteRequestDto dto)

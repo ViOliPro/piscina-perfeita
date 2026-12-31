@@ -42,6 +42,7 @@ Todos os controllers têm `[Authorize]` no nível de classe. Exceções explíci
 - Um `Local` agrupa Piscinas, Depósitos, Produtos e todo o restante dos dados operacionais.
 - Um `Usuario` se vincula a um ou mais Locais via `UsuarioLocal`, cada vínculo com seu próprio `Perfil` e status `Ativo`.
 - O responsável por uma `Piscina` (`UsuarioId`) é o usuário logado que a cadastrou. A edição mantém o responsável original, mesmo quando feita por outro usuário. A API não recebe esse campo na requisição.
+- Cadastro de usuário: o Administrador só cadastra por convite (`POST /api/usuarios/convites`), sempre para o Local ativo dele; a pessoa define nome e senha pelo link. Criar conta já com senha (`POST /api/usuarios`) é exclusivo do SuperAdmin (403 para os demais).
 - `PUT /api/usuarios/{id}`: o Administrador edita o nome e o papel de usuários do próprio Local, mas não o e-mail nem a senha de outra pessoa (403). Só o SuperAdmin ou a própria pessoa troca esses dados, porque a conta vale para todos os Locais. A conta de um SuperAdmin não pode ser alterada em nada por um Administrador (403); remover o vínculo dela com o Local continua permitido.
 - `PUT /api/usuarios/me` altera só nome e e-mail. A senha é mantida, inclusive a ausência dela em conta que só entra com o Google.
 - O CPF não é pedido em nenhum cadastro, e a API ignora o campo se ele vier na requisição. A coluna `Cpf` guarda só o que contas antigas informaram, até a conta ser desativada.
