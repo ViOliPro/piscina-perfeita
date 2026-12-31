@@ -41,6 +41,7 @@ Todos os controllers têm `[Authorize]` no nível de classe. Exceções explíci
 ### 4.1. Locais, Piscinas, Usuários
 - Um `Local` agrupa Piscinas, Depósitos, Produtos e todo o restante dos dados operacionais.
 - Um `Usuario` se vincula a um ou mais Locais via `UsuarioLocal`, cada vínculo com seu próprio `Perfil` e status `Ativo`.
+- O responsável por uma `Piscina` (`UsuarioId`) é o usuário logado que a cadastrou. A edição mantém o responsável original, mesmo quando feita por outro usuário. A API não recebe esse campo na requisição.
 
 ### 4.2. Análises de água
 Registro de medições químicas de uma Piscina (`Ph`, `CloroLivre`, `Alcalinidade`, `Temperatura`), todos os campos numéricos opcionais — permite salvar leitura parcial. Uma Análise pode motivar uma Aplicação de Produto subsequente.

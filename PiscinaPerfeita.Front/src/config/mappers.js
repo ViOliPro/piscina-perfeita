@@ -147,18 +147,13 @@ export function toApiUsuario({
 
 /**
  * PiscinaDto  →  Piscina (front)
- * Espelha: Id, UsuarioId, Nome, VolumeLitros, ProfundidadeMedia, CreatedAt
+ * Espelha: Id, Nome, VolumeLitros, ProfundidadeMedia, CreatedAt, UsuarioPiscina
  */
 export function fromApiPiscina(raw) {
   if (!raw) return null;
 
   return {
     id: field(raw, "id", "Id"),
-    // Campo escalar simples — necessário para pré-preencher o <select> do
-    // formulário de edição. Antes essa chave era sobrescrita abaixo pelo
-    // objeto de relacionamento (mesmo nome "usuario"), deixando o campo
-    // "Responsável" sempre vazio ao editar uma piscina existente.
-    usuarioId: field(raw, "usuarioId", "UsuarioId"),
     nome: field(raw, "nome", "Nome"),
     volumeLitros: field(raw, "volumeLitros", "VolumeLitros") ?? null,
     profundidadeMedia:
@@ -177,17 +172,13 @@ export function fromApiPiscinaList(rawList) {
   return (rawList ?? []).map(fromApiPiscina);
 }
 
-export function toApiPiscina({
-  nome,
-  volumeLitros,
-  profundidadeMedia,
-  usuarioId,
-}) {
+// O responsável não é enviado: a API usa o usuário logado na criação e mantém
+// o original na edição.
+export function toApiPiscina({ nome, volumeLitros, profundidadeMedia }) {
   return {
     Nome: nome,
     VolumeLitros: volumeLitros ? parseFloat(volumeLitros) : null,
     ProfundidadeMedia: profundidadeMedia ? parseFloat(profundidadeMedia) : null,
-    UsuarioId: usuarioId,
   };
 }
 

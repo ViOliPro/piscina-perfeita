@@ -24,9 +24,12 @@ cd PiscinaPerfeita.Api/src && dotnet run
 cd PiscinaPerfeita.Front && yarn install && yarn dev   # dev server
 cd PiscinaPerfeita.Front && yarn build                  # build de produção
 cd PiscinaPerfeita.Front && yarn lint
+
+# Testes da API (xUnit)
+cd PiscinaPerfeita.Api/tests/PiscinaPerfeita.Api.Tests && dotnet test
 ```
 
-Não há projeto de testes automatizados no repositório. Validar mudanças com `dotnet build` e `yarn build` no mínimo.
+Os testes automatizados cobrem só a API; o front não tem testes. Validar mudanças com `dotnet build`, `dotnet test` e `yarn build` no mínimo.
 
 ## Regras de backend
 

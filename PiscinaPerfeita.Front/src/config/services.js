@@ -423,14 +423,6 @@ export const movimentacaoService = {
     post(API_ENDPOINTS.movimentacoes, toApiMovimentacao(dto)).then(
       fromApiMovimentacao,
     ),
-  contagemInventario: (depositoId, itens) =>
-    post(API_ENDPOINTS.contagemInventario, {
-      DepositoId: depositoId,
-      Itens: itens.map((i) => ({
-        ProdutoId: i.produtoId,
-        QuantidadeContada: parseFloat(i.quantidadeContada),
-      })),
-    }),
 
   lancarLoteInventario: ({ depositoId, itens, tipoMovimentacao }) =>
     post(API_ENDPOINTS.lancarLoteInventario, {

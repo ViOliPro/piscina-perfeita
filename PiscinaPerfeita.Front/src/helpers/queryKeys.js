@@ -8,7 +8,6 @@ export const qk = {
   piscinas: ["piscinas"],
   produtos: ["produtos"],
   depositos: ["depositos"],
-  usuarios: ["usuarios"],
 
   estoques: (status = "todos") => ["estoques", status],
 
