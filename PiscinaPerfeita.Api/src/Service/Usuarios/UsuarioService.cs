@@ -280,11 +280,18 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             if (_user.IsSuperAdmin())
                 return;
 
-            var localAtivo = _user.GetLocalId();
-            if (localAtivo == Guid.Empty)
-                throw new UnauthorizedAccessException(
+            // GetCurrentUser, e não GetLocalId: este lança 401 quando falta o
+            // Local, e aqui o usuário está autenticado, só não pode agir (403).
+            var usuarioLogado = await _user.GetCurrentUser();
+            if (usuarioLogado.UserId == null)
+                throw new UnauthorizedAccessException("Usuário não autenticado no sistema.");
+
+            if (usuarioLogado.LocalId == null || usuarioLogado.LocalId == Guid.Empty)
+                throw new PermissaoNegadaException(
                     "Selecione um Local ativo para gerenciar usuários."
                 );
+
+            var localAtivo = usuarioLogado.LocalId.Value;
 
             var vinculo = await _usuariosLocalRepository.Vinculo(usuarioAlvoId, localAtivo);
 
@@ -306,7 +313,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                     )
                 )
             )
-                throw new UnauthorizedAccessException(
+                throw new PermissaoNegadaException(
                     "Somente o SuperAdmin pode alterar ou remover o Administrador responsável por este Local."
                 );
         }
