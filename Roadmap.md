@@ -123,6 +123,10 @@
 - [ ] Autenticação multifator (MFA) — opcional, priorizar para clientes empresariais.
 - [ x ] Refresh Token (renovação de sessão sem novo login).
 
+**Correções:**
+
+- [ ] O pedido de orçamento (tela de Estoque) mostra um e-mail fixo no código (`APP_META.contact`), igual para todos os Locais. Passar a usar o e-mail do Local ativo ou, se ele não tiver um, o da síndica ou do síndico (Administrador responsável). O cadastro de Local ainda não tem o campo de e-mail.
+
 **Regras de negócio:**
 
 - [x] O responsável pela piscina é o usuário logado que a cadastrou; a edição mantém o responsável original.
