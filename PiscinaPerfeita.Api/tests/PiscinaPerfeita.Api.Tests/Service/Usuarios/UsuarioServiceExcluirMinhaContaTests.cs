@@ -7,6 +7,7 @@ using Moq;
 using PiscinaPerfeita.Api.Data;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
+using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Models;
 using PiscinaPerfeita.Api.Repository;
@@ -73,7 +74,7 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
         string? senhaHash = null,
         bool semSenha = false,
         Role role = Role.Usuario,
-        string email = Email,
+        string? email = Email,
         bool excluida = false
     )
     {
@@ -101,7 +102,7 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
             new ConviteToken
             {
                 Id = Guid.NewGuid(),
-                Email = email,
+                Email = email ?? "sem-conta@example.com",
                 CriadoPorId = Guid.NewGuid(),
                 TokenHash = $"convite-{id}",
                 ExpiraEm = Data.UtcDateTime,
@@ -161,7 +162,8 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
     private UsuarioService CriarService(
         IAuthenticatedUser user,
         IUnitOfWork? unitOfWork = null,
-        string? emailSuporte = null
+        string? emailSuporte = null,
+        string? emailDemonstracao = null
     )
     {
         var audit = new Mock<IAuditService>();
@@ -177,7 +179,11 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
             new LocalRepository(_contexto),
             new ConfigurationBuilder()
                 .AddInMemoryCollection(
-                    new Dictionary<string, string?> { ["Contato:EmailSuporte"] = emailSuporte }
+                    new Dictionary<string, string?>
+                    {
+                        ["Contato:EmailSuporte"] = emailSuporte,
+                        ["ContaDemonstracao:Email"] = emailDemonstracao,
+                    }
                 )
                 .Build(),
             new Mock<IEmailService>().Object,
@@ -654,7 +660,7 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
         );
     }
 
-    // possuiSenha
+    // GET me
 
     private static JsonElement ComoJson(UsuarioResponseDto dto) =>
         JsonSerializer.SerializeToElement(dto, JsonSerializerOptions.Web);
@@ -675,7 +681,7 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
     }
 
     [Fact]
-    public async Task DemaisRespostasDeUsuario_ContaComSenha_NaoEnviamPossuiSenha()
+    public async Task DemaisRespostasDeUsuario_ContaComSenha_NaoEnviamCamposExclusivosDoMe()
     {
         var id = GravarConta();
         Vincular(id, _localAtivo);
@@ -691,7 +697,152 @@ public sealed class UsuarioServiceExcluirMinhaContaTests : IDisposable
 
         Assert.All(
             respostas,
-            r => Assert.False(ComoJson(r).TryGetProperty("possuiSenha", out _))
+            r =>
+            {
+                Assert.False(ComoJson(r).TryGetProperty("possuiSenha", out _));
+                Assert.False(ComoJson(r).TryGetProperty("contaDemonstracao", out _));
+            }
         );
+    }
+
+    // Conta de demonstração: a senha é pública, então ela não pode mexer em si mesma.
+
+    private const string EmailDemonstracao = "demo@example.com";
+
+    private async Task VerificarNegadaSemAlterar(Func<Task> operacao)
+    {
+        var antes = await Retrato();
+
+        await Assert.ThrowsAsync<PermissaoNegadaException>(operacao);
+
+        Assert.Equal(antes, await Retrato());
+        Assert.Empty(_auditorias);
+    }
+
+    // Gravado e configurado podem diferir em maiúsculas, nos dois sentidos.
+    [Theory]
+    [InlineData(EmailDemonstracao, EmailDemonstracao)]
+    [InlineData("Demo@Example.com", EmailDemonstracao)]
+    [InlineData(EmailDemonstracao, "DEMO@EXAMPLE.COM")]
+    public async Task ExcluirMinhaConta_ContaDemonstracaoComSenhaCerta_NegaSemAlterarNemAuditar(
+        string gravado,
+        string configurado
+    )
+    {
+        var id = GravarConta(email: gravado);
+        var service = CriarService(Autenticar(id), emailDemonstracao: configurado);
+
+        await VerificarNegadaSemAlterar(() => service.ExcluirMinhaConta(ComSenha()));
+    }
+
+    [Theory]
+    [InlineData(EmailDemonstracao, "Novo nome", null)]
+    [InlineData(EmailDemonstracao, null, "novo@example.com")]
+    [InlineData("Demo@Example.com", "Novo nome", null)]
+    [InlineData("Demo@Example.com", null, "novo@example.com")]
+    public async Task UpdateMyProfileAsync_ContaDemonstracao_NegaSemAlterar(
+        string gravado,
+        string? nome,
+        string? email
+    )
+    {
+        var id = GravarConta(email: gravado);
+        var service = CriarService(Autenticar(id), emailDemonstracao: EmailDemonstracao);
+
+        await VerificarNegadaSemAlterar(
+            () => service.UpdateMyProfileAsync(new() { Nome = nome, Email = email })
+        );
+    }
+
+    [Fact]
+    public async Task ExcluirMinhaConta_OutraContaComDemonstracaoConfigurada_ExcluiAConta()
+    {
+        var id = GravarConta();
+        var demonstracao = GravarConta(email: EmailDemonstracao);
+
+        await CriarService(Autenticar(id), emailDemonstracao: EmailDemonstracao)
+            .ExcluirMinhaConta(ComSenha());
+
+        Assert.True(await EstaExcluida(id));
+        Assert.False(await EstaExcluida(demonstracao));
+    }
+
+    // Vale o e-mail gravado, não o do corpo. Aqui ninguém usa ainda o e-mail da
+    // demonstração; se usasse, a recusa seria por e-mail repetido.
+    [Theory]
+    [InlineData(null, Email)]
+    [InlineData(EmailDemonstracao, EmailDemonstracao)]
+    public async Task UpdateMyProfileAsync_OutraConta_GravaMesmoComEmailDaDemonstracaoNoCorpo(
+        string? emailNoCorpo,
+        string emailEsperado
+    )
+    {
+        var id = GravarConta();
+
+        await CriarService(Autenticar(id), emailDemonstracao: EmailDemonstracao)
+            .UpdateMyProfileAsync(new() { Nome = "Novo nome", Email = emailNoCorpo });
+
+        await using var contexto = _banco.NovoContexto();
+        var conta = await contexto.Usuarios.SingleAsync();
+        Assert.Equal(("Novo nome", emailEsperado), (conta.Nome, conta.Email));
+    }
+
+    // Conta com e-mail nulo ou vazio não pode "coincidir" com a configuração que falta.
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("  ", null)]
+    [InlineData(null, "")]
+    [InlineData("", "")]
+    [InlineData(null, EmailDemonstracao)]
+    [InlineData("", EmailDemonstracao)]
+    public async Task ContaDemonstracao_SemConfiguracao_NaoProtegeNinguem(
+        string? configurado,
+        string? gravado
+    )
+    {
+        var id = GravarConta(email: gravado);
+        var service = CriarService(Autenticar(id), emailDemonstracao: configurado);
+
+        await service.UpdateMyProfileAsync(new() { Nome = "Novo nome" });
+        var perfil = await service.GetMeuPerfil();
+        await service.ExcluirMinhaConta(ComSenha());
+
+        Assert.Equal("Novo nome", perfil!.Nome);
+        Assert.False(perfil.ContaDemonstracao);
+        Assert.True(await EstaExcluida(id));
+    }
+
+    [Fact]
+    public async Task ContaDemonstracao_SuperAdmin_EditaEDesativa()
+    {
+        var id = GravarConta(email: EmailDemonstracao);
+        var service = CriarService(
+            Autenticar(Guid.NewGuid(), Role.SuperAdmin),
+            emailDemonstracao: EmailDemonstracao
+        );
+
+        await service.Update(id, new() { Nome = "Novo nome" });
+        await using (var contexto = _banco.NovoContexto())
+            Assert.Equal("Novo nome", (await contexto.Usuarios.SingleAsync()).Nome);
+
+        await service.Delete(id);
+        Assert.True(await EstaExcluida(id));
+    }
+
+    [Theory]
+    [InlineData("Demo@Example.com", true)]
+    [InlineData(Email, false)]
+    public async Task GetMeuPerfil_PorEmailGravado_InformaContaDemonstracao(
+        string gravado,
+        bool esperado
+    )
+    {
+        var id = GravarConta(email: gravado);
+
+        var perfil = await CriarService(Autenticar(id), emailDemonstracao: EmailDemonstracao)
+            .GetMeuPerfil();
+
+        Assert.Equal(esperado, ComoJson(perfil!).GetProperty("contaDemonstracao").GetBoolean());
     }
 }

@@ -167,6 +167,7 @@ public class UsuariosControllerTests
             // 400, e nunca 401, que o front trata como sessão expirada.
             { new InvalidOperationException("Senha incorreta."), 400 },
             { new KeyNotFoundException("Usuário não encontrado."), 404 },
+            { new PermissaoNegadaException("Esta é a conta de demonstração."), 403 },
         };
 
     [Theory]
@@ -202,5 +203,21 @@ public class UsuariosControllerTests
         );
         Assert.Equal("login", metodo.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName);
         Assert.Null(metodo.GetCustomAttribute<AllowAnonymousAttribute>());
+    }
+
+    // 401 faria o front encerrar a sessão da conta de demonstração.
+    [Fact]
+    public async Task AtualizarMeuPerfil_PermissaoNegada_Retorna403ComMensagem()
+    {
+        const string mensagem = "Esta é a conta de demonstração.";
+        _service
+            .Setup(s => s.UpdateMyProfileAsync(It.IsAny<UsuarioRequestUpdateDto>()))
+            .ThrowsAsync(new PermissaoNegadaException(mensagem));
+
+        var resultado = await _controller.AtualizarMeuPerfil(new UsuarioRequestUpdateDto());
+
+        VerificarStatus(403, resultado);
+        var corpo = JsonSerializer.SerializeToElement(((ObjectResult)resultado).Value);
+        Assert.Equal(mensagem, corpo.GetProperty("message").GetString());
     }
 }
