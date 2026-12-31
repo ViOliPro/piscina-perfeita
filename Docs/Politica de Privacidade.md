@@ -85,7 +85,7 @@ Um Administrador pode remover o acesso de uma pessoa ao condomínio dele. Isso n
 
 Você pode, dentro do sistema ou mediante solicitação ao e-mail de contato:
 
-- **Excluir a sua conta** e os dados pessoais do cadastro (a seção 7 explica o que é mantido). No sistema, use a opção "Excluir minha conta", em "Meu perfil". Se você for o único Administrador de um condomínio ou o administrador geral do serviço, a exclusão só é feita mediante solicitação.
+- **Excluir a sua conta** e os dados pessoais do cadastro (a seção 7 explica o que é mantido). No sistema, use a opção "Excluir minha conta", em "Meu perfil". Se você for o único Administrador de um condomínio, se for o administrador geral do serviço ou se não tiver mais acesso a nenhum condomínio, a exclusão só é feita mediante solicitação por e-mail.
 - **Corrigir ou alterar dados** incorretos ou desatualizados.
 
 Esses dois direitos já contam com fluxo de atendimento no lançamento atual. Os demais direitos previstos na LGPD (art. 18) — como confirmação de tratamento, acesso aos dados, portabilidade e informação sobre compartilhamento — também podem ser exercidos mediante solicitação por e-mail, e serão atendidos manualmente até que existam telas de autoatendimento para isso.

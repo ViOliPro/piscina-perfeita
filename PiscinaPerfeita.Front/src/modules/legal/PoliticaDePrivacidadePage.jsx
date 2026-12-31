@@ -247,9 +247,10 @@ export default function PoliticaDePrivacidadePage() {
           <strong>Excluir a sua conta</strong> e os dados pessoais do
           cadastro (a seção 7 explica o que é mantido). No sistema, use a
           opção &quot;Excluir minha conta&quot;, em &quot;Meu perfil&quot;.
-          Se você for o único Administrador de um condomínio ou o
-          administrador geral do serviço, a exclusão só é feita mediante
-          solicitação.
+          Se você for o único Administrador de um condomínio, se for o
+          administrador geral do serviço ou se não tiver mais acesso a
+          nenhum condomínio, a exclusão só é feita mediante solicitação por
+          e-mail.
         </li>
         <li>
           <strong>Corrigir ou alterar dados</strong> incorretos ou
