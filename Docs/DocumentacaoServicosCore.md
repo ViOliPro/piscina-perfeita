@@ -69,14 +69,14 @@ Cria um usuário novo e também cria o vínculo `UsuarioLocal`.
 Regras relevantes:
 
 - o CPF não é pedido nem gravado, aqui e nos convites; se vier na requisição, é ignorado;
-- apenas `SuperAdmin` pode criar outro `SuperAdmin`;
-- um administrador comum cria usuários dentro do seu local atual;
+- só o `SuperAdmin` cria conta com senha; o Administrador recebe 403 e cadastra por convite (`CriarConvite`), sempre no seu Local ativo;
 - o `SuperAdmin` pode definir vínculo direto com um local específico ou deixar o vínculo pendente.
 
 #### Update
 
 Atualiza dados do usuário com cuidado de segurança.
 
+- a conta de um `SuperAdmin` só é alterada por outro `SuperAdmin` (403), mesmo que seja só o nome. A checagem de Local vem antes: usuário de outro Local continua devolvendo 404;
 - não permite que o usuário altere sua própria role;
 - preserva `SenhaHash` caso não tenha sido enviada;
 - só o `SuperAdmin` ou a própria pessoa troca e-mail e senha; o Administrador recebe 403. Reenviar o e-mail atual, com outra caixa ou espaços nas pontas, não conta como troca e o valor gravado é mantido;
@@ -101,7 +101,7 @@ As buscas de `UsuarioRepository` ignoram contas com `ExcluidoEm`. Negação de p
 O serviço gerencia dois fluxos de onboarding e segurança:
 
 - `EsqueciSenha`: gera token, envia e-mail e permite redefinição da senha;
-- `CriarConvite`: gera convite para criação de usuário por e-mail;
+- `CriarConvite`: gera convite para criação de usuário por e-mail. É a única forma de cadastro para o Administrador, que escolhe papel e perfil, mas não o Local. Só o `SuperAdmin` convida outro `SuperAdmin`;
 - `CompletarConvite`: conclui cadastro usando token de convite;
 - `UpdatePasswordResetToken`: aplica nova senha e invalida o token usado.
 

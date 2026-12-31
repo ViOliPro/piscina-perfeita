@@ -104,14 +104,16 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
         public async Task<UsuarioResponseDto> Create(UsuarioRequestDto dto)
         {
+            // No convite, é a própria pessoa quem define a senha e aceita os
+            // termos; por isso é o único caminho do Administrador.
+            if (!_user.IsSuperAdmin())
+                throw new PermissaoNegadaException(
+                    "Somente o SuperAdmin pode criar uma conta com senha. Envie um convite para a pessoa se cadastrar."
+                );
+
             var userByEmail = await _usuariosRepository.GetByEmail(dto.Email);
             if (userByEmail != null)
                 throw new InvalidOperationException("Existe um usuario com o email cadastrado");
-
-            var usuarioLogado = await _user.GetCurrentUser();
-
-            //Somente um usuario com role SuperAdmin pode cadastrar outro usuario com role SuperAdmin
-            await ValidarPermissaoCadastro(usuarioLogado, dto);
 
             // Criando um novo usuário com os dados fornecidos no DTO
             var newUsuario = CriarUsuario(dto);
@@ -123,7 +125,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             await _unitOfWork.ExecuteAsync(async () =>
             {
                 await _usuariosRepository.Create(newUsuario);
-                await CriarUsuarioLocal(newUsuario, dto, usuarioLogado);
+                await CriarUsuarioLocal(newUsuario, dto);
             });
 
             return new UsuarioResponseDto
@@ -154,6 +156,15 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
             var getPassword = await _usuariosRepository.GetPasswordById(id);
 
+            // Primeiro o tenant: alvo de outro Local dá 404. Uma negação antes
+            // disso confirmaria que a conta existe.
+            await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
+
+            if (usuario.Role == Role.SuperAdmin && !_user.IsSuperAdmin())
+                throw new PermissaoNegadaException(
+                    "Somente um SuperAdmin pode alterar a conta de outro SuperAdmin."
+                );
+
             var usuarioLogado = await _user.GetCurrentUser();
             if (dto.Role.HasValue)
             {
@@ -162,8 +173,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                     new UsuarioRequestDto { Role = dto.Role.Value }
                 );
             }
-
-            await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
 
             // A conta vale para todos os Locais: quem troca o e-mail ou a senha
             // de outra pessoa consegue entrar como ela em Locais que não
@@ -370,11 +379,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             };
         }
 
-        private async Task CriarUsuarioLocal(
-            Usuario usuarioCriado,
-            UsuarioRequestDto dto,
-            CurrentUser usuarioLogado
-        )
+        private async Task CriarUsuarioLocal(Usuario usuarioCriado, UsuarioRequestDto dto)
         {
             // Um SuperAdmin cria cada entidade (Local, Usuário, etc.) de forma
             // independente e faz o vínculo entre elas depois — por isso o
@@ -384,53 +389,25 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             // ativo (trocado via SwitchLocal): ele administra TODOS os
             // locais, então não deve herdar automaticamente o local em que
             // está navegando no momento.
-            if (usuarioLogado.Role == Role.SuperAdmin)
-            {
-                if (dto.LocalId.HasValue)
-                    await GarantirLocalExiste(dto.LocalId.Value);
+            if (dto.LocalId.HasValue)
+                await GarantirLocalExiste(dto.LocalId.Value);
 
-                var perfilAtribuido = dto.Perfil ?? Perfil.Administrador;
-                var novoUsuarioLocal = new UsuarioLocal
-                {
-                    UsuarioId = usuarioCriado.Id,
-                    LocalId = dto.LocalId ?? null,
-                    Perfil = perfilAtribuido,
-                    // O SuperAdmin pode "criar um Local e vinculá-lo
-                    // diretamente a um Administrador" (regra de negócio) —
-                    // quando isso acontece já no cadastro (LocalId + Perfil
-                    // Administrador informados juntos), esse vínculo nasce
-                    // como o Administrador Pai daquele Local.
-                    EhAdministradorPai =
-                        dto.LocalId.HasValue && perfilAtribuido == Perfil.Administrador,
-                };
-
-                await _usuariosLocalRepository.Create(novoUsuarioLocal);
-                return;
-            }
-
-            // Um Administrador comum só gerencia usuários dentro do seu
-            // próprio Local — o novo usuário herda automaticamente o Local
-            // de quem o está criando (nunca de um LocalId arbitrário vindo
-            // do DTO, para não vazar usuários entre locais diferentes).
-            if (usuarioLogado.LocalId == null)
-                throw new InvalidOperationException(
-                    "Você precisa estar vinculado a um Local para cadastrar usuários."
-                );
-
-            var usuarioLocal = new UsuarioLocal
+            var perfilAtribuido = dto.Perfil ?? Perfil.Administrador;
+            var novoUsuarioLocal = new UsuarioLocal
             {
                 UsuarioId = usuarioCriado.Id,
-                LocalId = usuarioLogado.LocalId,
-                Perfil = dto.Perfil ?? Perfil.Visualizador,
-                // Mesmo que o Administrador logado crie outro Admin (Admin
-                // Filho — permitido pela regra de negócio), o novo vínculo
-                // NUNCA nasce como Administrador Pai: só o SuperAdmin ou o
-                // fluxo de auto-vínculo em LocalService.VincularCriadorAoNovoLocal
-                // podem originar um Administrador Pai.
-                EhAdministradorPai = false,
+                LocalId = dto.LocalId ?? null,
+                Perfil = perfilAtribuido,
+                // O SuperAdmin pode "criar um Local e vinculá-lo
+                // diretamente a um Administrador" (regra de negócio) —
+                // quando isso acontece já no cadastro (LocalId + Perfil
+                // Administrador informados juntos), esse vínculo nasce
+                // como o Administrador Pai daquele Local.
+                EhAdministradorPai =
+                    dto.LocalId.HasValue && perfilAtribuido == Perfil.Administrador,
             };
 
-            await _usuariosLocalRepository.Create(usuarioLocal);
+            await _usuariosLocalRepository.Create(novoUsuarioLocal);
         }
 
         private async Task GarantirLocalExiste(Guid localId)
@@ -617,8 +594,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
             var usuarioLogado = await _user.GetCurrentUser();
 
-            // Mesma regra do cadastro direto: só um SuperAdmin pode convidar
-            // outro SuperAdmin (ver ValidarPermissaoCadastro).
+            // Só um SuperAdmin pode convidar outro SuperAdmin.
             if (usuarioLogado.Role != Role.SuperAdmin && dto.Role == Role.SuperAdmin)
                 throw new InvalidOperationException(
                     "Você não tem permissão para esse convite, contate um administrador"
@@ -643,8 +619,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             else
             {
                 // Um Administrador só convida gente pro seu próprio Local —
-                // nunca aceita um LocalId arbitrário vindo do request (mesma
-                // proteção contra vazamento entre tenants de CriarUsuarioLocal).
+                // nunca aceita um LocalId arbitrário vindo do request (evita
+                // vazamento entre tenants).
                 if (usuarioLogado.LocalId == null)
                     throw new InvalidOperationException(
                         "Você precisa estar vinculado a um Local para convidar usuários."
