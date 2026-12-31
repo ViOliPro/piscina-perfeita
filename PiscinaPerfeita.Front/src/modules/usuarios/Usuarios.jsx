@@ -585,6 +585,12 @@ export default function Usuarios() {
     setModal({ open: true, editing });
   }
 
+  // Limpa o erro do formulário: sem isso, ele reapareceria na página.
+  function fecharModal() {
+    setError(null);
+    setModal({ open: false, editing: null });
+  }
+
   async function handleSave(dto) {
     try {
       setSaving(true);
@@ -763,7 +769,7 @@ export default function Usuarios() {
 
         <Modal
           open={modal.open}
-          onClose={() => setModal({ open: false, editing: null })}
+          onClose={fecharModal}
           title={modal.editing ? "Editar usuário" : "Novo usuário"}
         >
           {/* Dentro do modal: na página, o erro ficaria atrás dele. */}
@@ -771,7 +777,7 @@ export default function Usuarios() {
           <UsuarioForm
             initial={modal.editing}
             onSubmit={handleSave}
-            onCancel={() => setModal({ open: false, editing: null })}
+            onCancel={fecharModal}
             loading={saving}
           />
         </Modal>
