@@ -33,6 +33,7 @@ Antes do motor, porque o motor vai dar baixa no estoque.
 8. **Fator de conversão cadastrado por produto** para unidades de contagem (caixa, saco), substituindo o fator fixo de 1.
 9. **Uso de produtos sem soma cega** (`ObterUsoProdutos`): unidades incompatíveis devem aparecer sinalizadas, não somadas como número bruto.
 10. **Uma única fonte para faixas ideais:** remover a cópia `ANALISE_FAIXAS` do front e migrar os 4 componentes que ainda usam a cópia local.
+10a. **Validar os mappers do front:** revisar `PiscinaPerfeita.Front/src/config/mappers.js` e remover dos payloads os atributos que o backend não usa. O caso já conhecido é `usuarioId` enviado em Estoque, Análises, Movimentações e Contagem, depois da remoção do seletor de responsável (decisão 2 da revisão r2). Para cada mapper, conferir o DTO do backend correspondente e registrar campos que são ignorados em silêncio.
 
 **Pronto quando:** teste de concorrência com dois lançamentos simultâneos não deixa saldo negativo.
 
