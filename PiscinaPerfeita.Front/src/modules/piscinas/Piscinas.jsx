@@ -20,20 +20,17 @@ import { inputStyle } from "../../components/ui/styles.js";
 import { piscinaService } from "../../config/services.js";
 import { PERMISSIONS } from "../../helpers/Permissions.js";
 import ProtecaoDeRota from "../../helpers/ProtecaoDeRota.jsx";
-import { useUsuariosSelecionaveis } from "../../hooks/useUsuariosSelecionaveis.js";
 import { qk } from "../../helpers/queryKeys.js";
 
 // ----------------------------------------------------------
 // Formulário
 // ----------------------------------------------------------
 function PiscinaForm({ initial, onSubmit, onCancel, loading }) {
-  const { usuarios, podeVerUsuario } = useUsuariosSelecionaveis();
   const [form, setForm] = useState(
     initial ?? {
       nome: "",
       volumeLitros: "",
       profundidadeMedia: "",
-      usuarioId: "",
     },
   );
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -46,7 +43,6 @@ function PiscinaForm({ initial, onSubmit, onCancel, loading }) {
       profundidadeMedia: form.profundidadeMedia
         ? parseFloat(form.profundidadeMedia)
         : null,
-      usuarioId: podeVerUsuario ? form.usuarioId || null : null,
     });
   }
 
@@ -85,21 +81,6 @@ function PiscinaForm({ initial, onSubmit, onCancel, loading }) {
             value={form.profundidadeMedia}
             onChange={set("profundidadeMedia")}
           />
-        </FormField>
-        <FormField label="Responsável *">
-          <select
-            required
-            style={inputStyle}
-            value={form.usuarioId}
-            onChange={set("usuarioId")}
-          >
-            <option value="">Selecione o usuário</option>
-            {usuarios.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.nome}
-              </option>
-            ))}
-          </select>
         </FormField>
       </FormGrid>
       <div
@@ -294,10 +275,6 @@ export default function Piscinas() {
                     nome: modal.editing.nome ?? "",
                     volumeLitros: modal.editing.volumeLitros ?? "",
                     profundidadeMedia: modal.editing.profundidadeMedia ?? "",
-                    usuarioId:
-                      modal.editing.usuarioId ??
-                      modal.editing.usuario?.id ??
-                      "",
                   }
                 : null
             }

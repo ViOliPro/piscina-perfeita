@@ -4,7 +4,6 @@
 @query = 97d00fb5-d9be-4242-b6b3-d36dd235a5ad
 @PiscinaPerfeita.Api_HostAddress=http://{{host}}:{{port}}/{{path}}
 
-@userId = 2a1a2b9b-fb0b-4084-93b0-9413e66c8e86
 @vlmL = 180000
 @nome = Nova Piscina Jequitiba
 @profundidadeMedia = 1.70
@@ -27,7 +26,6 @@ Accept: application/json
 Authorization: Bearer {{token}}
 
 {
-  "UsuarioId": "{{userId}}",
   "VolumeLitros": {{vlmL}},
   "Nome": "{{nome}}",
   "ProfundidadeMedia": {{profundidadeMedia}}
@@ -39,7 +37,6 @@ Authorization: Bearer {{token}}
 Accept: application/json
 Content-Type: application/json
 {
-  "UsuarioId": "{{userId}}",
   "VolumeLitros": {{vlmL}},
   "Nome": "{{nome}}",
   "ProfundidadeMedia": {{profundidadeMedia}}

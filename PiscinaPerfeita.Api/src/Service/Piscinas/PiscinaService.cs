@@ -87,12 +87,14 @@ namespace PiscinaPerfeita.Api.Service.Piscinas
 
         public async Task<PiscinaResponseDto> Create(PiscinaRequestDto dto)
         {
-            var usuario = await _usuarioRepository.GetById(dto.UsuarioId);
+            // O responsável pela piscina é sempre quem a cadastra.
+            var usuarioId = _user.GetUserId();
+            var usuario = await _usuarioRepository.GetById(usuarioId);
 
             if (usuario == null)
             {
                 throw new KeyNotFoundException(
-                    $"Não foi possível criar a piscina usuario{dto.UsuarioId} não existe."
+                    $"Não foi possível criar a piscina usuario{usuarioId} não existe."
                 );
             }
 
@@ -101,7 +103,7 @@ namespace PiscinaPerfeita.Api.Service.Piscinas
                 Nome = dto.Nome,
                 VolumeLitros = dto.VolumeLitros,
                 ProfundidadeMedia = dto.ProfundidadeMedia,
-                UsuarioId = dto.UsuarioId,
+                UsuarioId = usuarioId,
                 LocalId = dto.LocalId,
             };
 
@@ -143,14 +145,14 @@ namespace PiscinaPerfeita.Api.Service.Piscinas
                 throw new KeyNotFoundException($"Piscina com id {id} não encontrado.");
             }
 
-            var usuario = await _usuarioRepository.GetById(dto.UsuarioId);
-
-            if (usuario == null)
-            {
-                throw new KeyNotFoundException(
-                    $"Não foi possível criar a piscina usuario{dto.UsuarioId} não existe."
+            // Editar não troca o responsável: o repositório grava UsuarioId, então
+            // repassamos o valor original. Se ele não vier, falhamos em vez de
+            // gravar um responsável vazio ou trocá-lo por quem está editando.
+            var responsavel =
+                piscinaDb.UsuarioPiscina
+                ?? throw new InvalidOperationException(
+                    $"Piscina com id {id} está sem responsável."
                 );
-            }
 
             var piscinaUpdated = new Piscina
             {
@@ -158,7 +160,7 @@ namespace PiscinaPerfeita.Api.Service.Piscinas
                 Nome = dto.Nome,
                 VolumeLitros = dto.VolumeLitros,
                 ProfundidadeMedia = dto.ProfundidadeMedia,
-                UsuarioId = dto.UsuarioId,
+                UsuarioId = responsavel.Id,
             };
 
             await _piscinaRepository.Update(id, piscinaUpdated);
@@ -175,7 +177,7 @@ namespace PiscinaPerfeita.Api.Service.Piscinas
                         nome = dto.Nome,
                         volumeLitros = dto.VolumeLitros,
                         profundidadeMedia = dto.ProfundidadeMedia,
-                        usuarioId = dto.UsuarioId,
+                        usuarioId = responsavel.Id,
                     },
                 }
             );
@@ -187,7 +189,7 @@ namespace PiscinaPerfeita.Api.Service.Piscinas
                 VolumeLitros = dto.VolumeLitros,
                 ProfundidadeMedia = dto.ProfundidadeMedia,
                 CreatedAt = piscinaDb.CreatedAt,
-                UsuarioPiscina = new NomeIdDto(dto.UsuarioId, usuario.Nome),
+                UsuarioPiscina = responsavel,
             };
         }
 
