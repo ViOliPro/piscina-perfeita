@@ -605,7 +605,7 @@ export default function Usuarios() {
   async function handleDelete(usuario) {
     const mensagem = logadoEhSuperAdmin
       ? `Desativar a conta de ${usuario.nome}?\n\nA pessoa perde o acesso a todos os locais, e o nome, o e-mail e o CPF são apagados do cadastro. Os registros feitos por ela (piscinas, análises, estoque e movimentações) continuam no histórico como "Usuário removido".\n\nEsta ação não pode ser desfeita.`
-      : `Remover o acesso de ${usuario.nome} ao local atual?\n\nA conta da pessoa e o acesso dela a outros locais não mudam.`;
+      : `Remover o acesso de ${usuario.nome} ao local atual?\n\nA conta da pessoa e o acesso dela a outros locais não mudam.\n\nSe este for o único local da pessoa, ela fica sem acesso ao sistema, e só um SuperAdmin pode vinculá-la de novo.`;
     if (!confirm(mensagem)) return;
     try {
       setError(null);
