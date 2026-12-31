@@ -22,5 +22,10 @@
         Cross-Origin-Opener-Policy "same-origin-allow-popups"
     }
 
-    reverse_proxy front:80
+    # A API identifica o cliente (rate limit e auditoria) por CF-Connecting-IP.
+    # Aqui não há Cloudflare para escrever esse header, então o Caddy grava o
+    # IP da conexão por cima do que o cliente mandar; senão, ele seria forjável.
+    reverse_proxy front:80 {
+        header_up CF-Connecting-IP {remote_host}
+    }
 }

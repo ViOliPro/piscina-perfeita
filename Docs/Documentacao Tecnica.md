@@ -70,7 +70,7 @@ A conversão de unidade (ex: produto cadastrado em L, aplicação lançada em mL
 Hardening aplicado (v1.4.1), documentado em detalhe no histórico de commits da branch `security/hardening-usuarios-cors-ratelimit`:
 
 - **CORS**: `AllowAnyOrigin` só é aceito com `ASPNETCORE_ENVIRONMENT=Development`. Fora disso, a API recusa subir se `Cors:AllowedOrigins` não estiver configurado (fail-fast em vez de abrir geral silenciosamente).
-- **Rate limiting**: fixed window no login — 5 tentativas/min em produção, 1000/min em Development.
+- **Rate limiting**: fixed window no login — 5 tentativas/min em produção, 1000/min em Development. O limite é por IP do cliente, lido de `CF-Connecting-IP` (escrito pelo Cloudflare no Render e pelo Caddy no Docker Compose); a auditoria grava o mesmo IP.
 - **JWT**: `RequireHttpsMetadata=true` fora de Development.
 - **Handler global de exceção**: qualquer erro não tratado retorna uma mensagem genérica ao cliente (nunca o detalhe interno/stack trace), logando o erro completo só no servidor.
 - **Headers de segurança**: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`.
