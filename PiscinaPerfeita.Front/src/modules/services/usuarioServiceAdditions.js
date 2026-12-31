@@ -37,6 +37,10 @@ export function atualizarMeuPerfil(form) {
   return usuarioService.atualizarMeuPerfil(form);
 }
 
+export function excluirMinhaConta({ senha, confirmacao }) {
+  return usuarioService.excluirMinhaConta({ senha, confirmacao });
+}
+
 export function alterarSenha({ senhaAtual, novaSenha }) {
   return usuarioService.alterarSenha({ senhaAtual, novaSenha });
 }

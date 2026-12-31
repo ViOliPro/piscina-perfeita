@@ -13,6 +13,7 @@ import {
   successBannerStyle,
 } from "../styles/tokens";
 import AlterarSenhaForm from "./AlterarSenhaForm";
+import ExcluirMinhaConta from "./ExcluirMinhaConta";
 
 /**
  * Tela "Meu Cadastro". Dados de Perfil e Local são somente leitura aqui —
@@ -34,6 +35,7 @@ export default function MeuPerfil() {
         setPerfilSomenteLeitura({
           perfil: usuario.perfil,
           local: usuario.localAtualNome,
+          possuiSenha: usuario.possuiSenha,
         });
       })
       .catch(() => setErro("Não foi possível carregar seus dados."))
@@ -163,6 +165,11 @@ export default function MeuPerfil() {
         </h3>
         <AlterarSenhaForm />
       </div>
+
+      {/* Sem os dados do perfil não dá para saber qual confirmação pedir. */}
+      {perfilSomenteLeitura && (
+        <ExcluirMinhaConta possuiSenha={perfilSomenteLeitura.possuiSenha} />
+      )}
     </div>
   );
 }

@@ -116,12 +116,18 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const logout = useCallback(() => {
-    authService.logout().catch(() => {});
+  // Só limpa o estado local. Usado sozinho depois de excluir a própria conta:
+  // o backend já revogou as sessões, e chamar o logout daria 401.
+  const encerrarSessaoLocal = useCallback(() => {
     clearUserCache();
     setToken(null);
     setUser(null);
     setError(null);
+  }, []);
+
+  const logout = useCallback(() => {
+    authService.logout().catch(() => {});
+    encerrarSessaoLocal();
   }, []);
 
   // Login com Google. Retorna { ok, convitePendente } em vez de só
@@ -220,6 +226,7 @@ export function AuthProvider({ children }) {
         loginGoogle,
         completarConviteGoogle,
         logout,
+        encerrarSessaoLocal,
         switchLocal,
         aceitarTermos,
         setError,
