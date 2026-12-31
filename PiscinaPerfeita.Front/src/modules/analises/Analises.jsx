@@ -26,7 +26,6 @@ import { ANALISE_FAIXAS } from "../../config/index.js";
 import { getLocalDateTimeInput } from "../../utils/getLocalDateTimeInput.js";
 import { PERMISSIONS } from "../../helpers/Permissions.js";
 import ProtecaoDeRota from "../../helpers/ProtecaoDeRota.jsx";
-import { useUsuariosSelecionaveis } from "../../hooks/useUsuariosSelecionaveis.js";
 
 // Lazy: o ApexCharts sozinho quase triplicou o bundle (~310KB → ~1.23MB).
 // Com import() em vez de import estático, esse peso só é baixado quando a
@@ -64,7 +63,6 @@ const STATUS_LABELS = {
 function AnaliseForm({ piscinas, onSubmit, onCancel, loading }) {
   const [form, setForm] = useState({
     piscinaId: "",
-    usuarioId: "",
     dataAnalise: getLocalDateTimeInput(),
     ph: "",
     cloroLivre: "",
@@ -76,8 +74,6 @@ function AnaliseForm({ piscinas, onSubmit, onCancel, loading }) {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
-  const { usuarios, podeVerUsuario } = useUsuariosSelecionaveis();
-
   function handleSubmit(e) {
     e.preventDefault();
     onSubmit({
@@ -87,10 +83,6 @@ function AnaliseForm({ piscinas, onSubmit, onCancel, loading }) {
       alcalinidade: form.alcalinidade ? parseFloat(form.alcalinidade) : null,
       durezaCalcica: form.durezaCalcica ? parseFloat(form.durezaCalcica) : null,
       temperatura: form.temperatura ? parseFloat(form.temperatura) : null,
-      // Operador/Visualizador nunca enviam usuarioId — mesmo que o campo
-      // nunca apareça na UI para esses perfis, garantimos aqui que o
-      // payload nunca carregue um valor residual.
-      usuarioId: podeVerUsuario && form.usuarioId ? form.usuarioId : null,
     });
   }
 
@@ -112,22 +104,6 @@ function AnaliseForm({ piscinas, onSubmit, onCancel, loading }) {
             ))}
           </select>
         </FormField>
-        {podeVerUsuario && (
-          <FormField label="Responsável">
-            <select
-              style={inputStyle}
-              value={form.usuarioId}
-              onChange={set("usuarioId")}
-            >
-              <option value="">Selecione o usuário</option>
-              {usuarios.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nome}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        )}
         <FormField label="Data e hora">
           <input
             type="datetime-local"
