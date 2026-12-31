@@ -81,4 +81,41 @@ public class LocaisControllerTests
 
         Assert.IsType<UnauthorizedObjectResult>(resultado.Result);
     }
+
+    private async Task<IActionResult?> ChamarGet(string action, Exception excecao)
+    {
+        _service.Setup(s => s.Show()).ThrowsAsync(excecao);
+        _service.Setup(s => s.GetById(It.IsAny<Guid>())).ThrowsAsync(excecao);
+
+        return action switch
+        {
+            nameof(LocaisController.Get) => (await _controller.Get()).Result,
+            nameof(LocaisController.GetById) => (await _controller.GetById(Guid.NewGuid())).Result,
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+        };
+    }
+
+    [Theory]
+    [InlineData(nameof(LocaisController.Get))]
+    [InlineData(nameof(LocaisController.GetById))]
+    public async Task Gets_ServiceLancaPermissaoNegada_RetornaStatus403(string action)
+    {
+        var resultado = await ChamarGet(action, new PermissaoNegadaException("Sem permissão."));
+
+        var objeto = Assert.IsType<ObjectResult>(resultado);
+        Assert.Equal(403, objeto.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(nameof(LocaisController.Get))]
+    [InlineData(nameof(LocaisController.GetById))]
+    public async Task Gets_ServiceLancaUnauthorizedAccessException_RetornaUnauthorized(string action)
+    {
+        var resultado = await ChamarGet(
+            action,
+            new UnauthorizedAccessException("Usuário não autenticado no sistema.")
+        );
+
+        Assert.IsType<UnauthorizedObjectResult>(resultado);
+    }
 }

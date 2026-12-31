@@ -3,7 +3,7 @@ using Xunit;
 
 namespace PiscinaPerfeita.Api.Tests.Dtos;
 
-// Regra da etapa 0: o responsável por análise, estoque e contagem de inventário é o
+// Regra da etapa 0: o responsável por análise, estoque, inventário e piscina é o
 // usuário autenticado. Por isso esses DTOs não podem expor UsuarioId para o cliente.
 // Teste por reflexão: se alguém readicionar a propriedade, o teste falha.
 public class DtosSemUsuarioIdTests
@@ -28,6 +28,14 @@ public class DtosSemUsuarioIdTests
     public void ContagemInventarioRequestDto_NaoExpoeUsuarioId()
     {
         var propriedade = typeof(ContagemInventarioRequestDto).GetProperty("UsuarioId");
+
+        Assert.Null(propriedade);
+    }
+
+    [Fact]
+    public void PiscinaRequestDto_NaoExpoeUsuarioId()
+    {
+        var propriedade = typeof(PiscinaRequestDto).GetProperty("UsuarioId");
 
         Assert.Null(propriedade);
     }

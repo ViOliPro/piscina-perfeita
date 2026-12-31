@@ -87,4 +87,51 @@ public class UsuariosLocaisControllerTests
 
         Assert.IsType<UnauthorizedObjectResult>(resultado);
     }
+
+    private async Task<IActionResult?> ChamarGet(string action, Exception excecao)
+    {
+        _service.Setup(s => s.Show()).ThrowsAsync(excecao);
+        _service.Setup(s => s.GetMeusLocais()).ThrowsAsync(excecao);
+        _service.Setup(s => s.GetByUsuario(It.IsAny<Guid>())).ThrowsAsync(excecao);
+        _service.Setup(s => s.GetById(It.IsAny<Guid>())).ThrowsAsync(excecao);
+
+        var id = Guid.NewGuid();
+        return action switch
+        {
+            nameof(UsuariosLocaisController.Get) => (await _controller.Get()).Result,
+            nameof(UsuariosLocaisController.GetMeus) => (await _controller.GetMeus()).Result,
+            nameof(UsuariosLocaisController.GetByUsuario) =>
+                (await _controller.GetByUsuario(id)).Result,
+            nameof(UsuariosLocaisController.GetById) => (await _controller.GetById(id)).Result,
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+        };
+    }
+
+    [Theory]
+    [InlineData(nameof(UsuariosLocaisController.Get))]
+    [InlineData(nameof(UsuariosLocaisController.GetMeus))]
+    [InlineData(nameof(UsuariosLocaisController.GetByUsuario))]
+    [InlineData(nameof(UsuariosLocaisController.GetById))]
+    public async Task Gets_ServiceLancaPermissaoNegada_RetornaStatus403(string action)
+    {
+        var resultado = await ChamarGet(action, new PermissaoNegadaException("Sem permissão."));
+
+        var objeto = Assert.IsType<ObjectResult>(resultado);
+        Assert.Equal(403, objeto.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(nameof(UsuariosLocaisController.Get))]
+    [InlineData(nameof(UsuariosLocaisController.GetMeus))]
+    [InlineData(nameof(UsuariosLocaisController.GetByUsuario))]
+    [InlineData(nameof(UsuariosLocaisController.GetById))]
+    public async Task Gets_ServiceLancaUnauthorizedAccessException_RetornaUnauthorized(string action)
+    {
+        var resultado = await ChamarGet(
+            action,
+            new UnauthorizedAccessException("Usuário não autenticado no sistema.")
+        );
+
+        Assert.IsType<UnauthorizedObjectResult>(resultado);
+    }
 }

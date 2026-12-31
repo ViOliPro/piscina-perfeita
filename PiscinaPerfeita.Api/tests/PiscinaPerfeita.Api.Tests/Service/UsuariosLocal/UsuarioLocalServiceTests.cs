@@ -298,4 +298,220 @@ public class UsuarioLocalServiceTests
             Times.Once
         );
     }
+
+    [Fact]
+    public async Task Create_UsuarioJaVinculadoAoLocal_LancaInvalidOperationExceptionSemGravar()
+    {
+        var adminId = Guid.NewGuid();
+        var usuarioId = Guid.NewGuid();
+        var localAtivo = Guid.NewGuid();
+
+        LogarAdministrador(adminId, localAtivo);
+        DefinirVinculos(usuarioId, Vinculo(usuarioId, localAtivo));
+        DefinirLocalExistente(localAtivo);
+
+        var dto = new UsuarioLocalRequestDto { UsuarioId = usuarioId, Perfil = Perfil.Operador };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.Create(dto));
+
+        _usuarioLocalRepository.Verify(r => r.Create(It.IsAny<UsuarioLocal>()), Times.Never);
+    }
+
+    // security_stamp: o perfil vem do JWT, então quem perde ou muda de acesso precisa
+    // ter o token invalidado na hora.
+
+    private void LogarAdministrador(Guid adminId, Guid localAtivo)
+    {
+        _user.Setup(u => u.GetCurrentUser()).ReturnsAsync(Administrador(adminId, localAtivo));
+        _user.Setup(u => u.GetUserId()).Returns(adminId);
+        DefinirVinculos(adminId, Vinculo(adminId, localAtivo, Perfil.Administrador));
+    }
+
+    private void LogarSuperAdmin()
+    {
+        var superAdminId = Guid.NewGuid();
+        _user.Setup(u => u.GetCurrentUser()).ReturnsAsync(SuperAdmin(superAdminId));
+        _user.Setup(u => u.GetUserId()).Returns(superAdminId);
+    }
+
+    private UsuarioLocalResponseDto DefinirVinculoExistente(
+        Guid localId,
+        Perfil perfil = Perfil.Operador,
+        bool administradorPai = false
+    )
+    {
+        var vinculo = Vinculo(Guid.NewGuid(), localId, perfil, administradorPai);
+        _usuarioLocalRepository.Setup(r => r.GetById(vinculo.Id)).ReturnsAsync(vinculo);
+        DefinirLocalExistente(localId);
+        return vinculo;
+    }
+
+    private void VerificarNenhumaEscrita()
+    {
+        _usuarioLocalRepository.Verify(
+            r => r.Update(It.IsAny<Guid>(), It.IsAny<UsuarioLocal>()),
+            Times.Never
+        );
+        _usuarioLocalRepository.Verify(r => r.Delete(It.IsAny<Guid>()), Times.Never);
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(Perfil.Operador)]
+    [InlineData(Perfil.Visualizador)] // troca de usuário e de perfil juntas
+    public async Task Update_TrocaUsuarioDoVinculo_RotacionaSecurityStampDosDoisUsuarios(
+        Perfil novoPerfil
+    )
+    {
+        var localId = Guid.NewGuid();
+        var novoUsuario = Guid.NewGuid();
+        LogarSuperAdmin();
+        DefinirVinculos(novoUsuario);
+        var vinculo = DefinirVinculoExistente(localId, Perfil.Operador);
+
+        await _service.Update(
+            vinculo.Id,
+            new UsuarioLocalRequestDto
+            {
+                UsuarioId = novoUsuario,
+                LocalId = localId,
+                Perfil = novoPerfil,
+            }
+        );
+
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(vinculo.UsuarioId), Times.Once);
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(novoUsuario), Times.AtLeastOnce);
+    }
+
+    [Fact]
+    public async Task Update_MudaPerfil_RotacionaSecurityStampDoUsuario()
+    {
+        var localAtivo = Guid.NewGuid();
+        LogarAdministrador(Guid.NewGuid(), localAtivo);
+        var vinculo = DefinirVinculoExistente(localAtivo, Perfil.Operador);
+
+        await _service.Update(
+            vinculo.Id,
+            new UsuarioLocalRequestDto
+            {
+                UsuarioId = vinculo.UsuarioId,
+                LocalId = localAtivo,
+                Perfil = Perfil.Visualizador,
+            }
+        );
+
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(vinculo.UsuarioId), Times.Once);
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(It.IsAny<Guid>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Update_SemMudarUsuarioNemPerfil_NaoRotacionaSecurityStamp()
+    {
+        var localAtivo = Guid.NewGuid();
+        LogarAdministrador(Guid.NewGuid(), localAtivo);
+        var vinculo = DefinirVinculoExistente(localAtivo, Perfil.Operador);
+
+        await _service.Update(
+            vinculo.Id,
+            new UsuarioLocalRequestDto
+            {
+                UsuarioId = vinculo.UsuarioId,
+                LocalId = localAtivo,
+                Perfil = Perfil.Operador,
+            }
+        );
+
+        _usuarioLocalRepository.Verify(
+            r => r.Update(vinculo.Id, It.IsAny<UsuarioLocal>()),
+            Times.Once
+        );
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Delete_VinculoDoLocalAtivo_ExcluiERotacionaSecurityStampDoRemovido()
+    {
+        var localAtivo = Guid.NewGuid();
+        LogarAdministrador(Guid.NewGuid(), localAtivo);
+        var vinculo = DefinirVinculoExistente(localAtivo);
+
+        await _service.Delete(vinculo.Id);
+
+        _usuarioLocalRepository.Verify(r => r.Delete(vinculo.Id), Times.Once);
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(vinculo.UsuarioId), Times.Once);
+        _usuarioRepository.Verify(r => r.RotateSecurityStamp(It.IsAny<Guid>()), Times.Once);
+    }
+
+    // Administrador Pai e isolamento entre Locais
+
+    [Fact]
+    public async Task Update_AdminAlteraVinculoDoAdministradorPai_LancaPermissaoNegadaExceptionSemGravar()
+    {
+        var localAtivo = Guid.NewGuid();
+        LogarAdministrador(Guid.NewGuid(), localAtivo);
+        var vinculo = DefinirVinculoExistente(localAtivo, Perfil.Administrador, administradorPai: true);
+
+        await Assert.ThrowsAsync<PermissaoNegadaException>(
+            () =>
+                _service.Update(
+                    vinculo.Id,
+                    new UsuarioLocalRequestDto
+                    {
+                        UsuarioId = vinculo.UsuarioId,
+                        LocalId = localAtivo,
+                        Perfil = Perfil.Visualizador,
+                    }
+                )
+        );
+
+        VerificarNenhumaEscrita();
+    }
+
+    [Fact]
+    public async Task Delete_AdminExcluiVinculoDoAdministradorPai_LancaPermissaoNegadaExceptionSemGravar()
+    {
+        var localAtivo = Guid.NewGuid();
+        LogarAdministrador(Guid.NewGuid(), localAtivo);
+        var vinculo = DefinirVinculoExistente(localAtivo, Perfil.Administrador, administradorPai: true);
+
+        await Assert.ThrowsAsync<PermissaoNegadaException>(() => _service.Delete(vinculo.Id));
+
+        VerificarNenhumaEscrita();
+    }
+
+    // 404 em vez de 403: não confirma que o vínculo existe em outro Local.
+    [Fact]
+    public async Task Update_VinculoDeOutroLocal_LancaKeyNotFoundExceptionSemGravar()
+    {
+        var localAtivo = Guid.NewGuid();
+        LogarAdministrador(Guid.NewGuid(), localAtivo);
+        DefinirLocalExistente(localAtivo);
+        var vinculo = DefinirVinculoExistente(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () =>
+                _service.Update(
+                    vinculo.Id,
+                    new UsuarioLocalRequestDto
+                    {
+                        UsuarioId = vinculo.UsuarioId,
+                        LocalId = localAtivo,
+                        Perfil = Perfil.Visualizador,
+                    }
+                )
+        );
+
+        VerificarNenhumaEscrita();
+    }
+
+    [Fact]
+    public async Task Delete_VinculoDeOutroLocal_LancaKeyNotFoundExceptionSemGravar()
+    {
+        LogarAdministrador(Guid.NewGuid(), Guid.NewGuid());
+        var vinculo = DefinirVinculoExistente(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.Delete(vinculo.Id));
+
+        VerificarNenhumaEscrita();
+    }
 }
