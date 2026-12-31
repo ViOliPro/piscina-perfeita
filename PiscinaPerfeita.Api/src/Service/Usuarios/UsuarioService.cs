@@ -247,6 +247,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         {
             await _unitOfWork.ExecuteAsync(async () =>
             {
+                // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
+                await _usuariosRepository.ApagarConvitesRecebidos(id);
+                await _usuariosRepository.InvalidarConvitesEmitidos(id);
                 await _usuariosRepository.Anonimizar(id);
                 await _usuariosLocalRepository.DeleteAllByUsuario(id);
                 await _refreshTokenRepository.RevokeAllByUsuario(id);

@@ -185,6 +185,31 @@ public class UsuarioRepository : IUsuarioRepository
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsadoEm, agora));
     }
 
+    // Um convite pendente deixaria a pessoa recriar o acesso logo após a
+    // desativação. Os já usados também saem: nada depende deles, e guardariam o
+    // e-mail que a anonimização apaga do cadastro.
+    public async Task ApagarConvitesRecebidos(Guid usuarioId)
+    {
+        await _context
+            .ConviteTokens.Where(c =>
+                _context.Usuarios.Any(u =>
+                    u.Id == usuarioId
+                    && u.Email != null
+                    && u.Email.ToLower() == c.Email.ToLower()
+                )
+            )
+            .ExecuteDeleteAsync();
+    }
+
+    public async Task InvalidarConvitesEmitidos(Guid usuarioId)
+    {
+        var agora = DateTime.UtcNow;
+
+        await _context
+            .ConviteTokens.Where(c => c.CriadoPorId == usuarioId && c.UsadoEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UsadoEm, agora));
+    }
+
     public async Task<Usuario?> GetByEmail(string email)
     {
         var user = await _context

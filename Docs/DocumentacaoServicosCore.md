@@ -85,7 +85,7 @@ Atualiza dados do usuário com cuidado de segurança.
 Nunca apaga o usuário fisicamente. O efeito depende de quem chama:
 
 - **Administrador:** valida a pertença ao tenant atual, remove todos os vínculos do usuário com o Local ativo e rotaciona o `SecurityStamp`. A conta e os outros Locais não mudam;
-- **SuperAdmin:** em uma transação, anonimiza nome, e-mail, CPF e senha, preenche `ExcluidoEm`, remove os vínculos, revoga os refresh tokens e inutiliza os links de redefinição de senha. É irreversível;
+- **SuperAdmin:** em uma transação, anonimiza nome, e-mail, CPF e senha, preenche `ExcluidoEm`, remove os vínculos, revoga os refresh tokens, inutiliza os links de redefinição de senha, apaga os convites enviados ao e-mail da conta e invalida os convites pendentes que ela emitiu. Um convite criado depois da desativação funciona normalmente. É irreversível;
 - o administrador pai só pode ser removido ou alterado pelo `SuperAdmin`;
 - o `SuperAdmin` não pode desativar a própria conta (400);
 - as duas ações são auditadas sem dados pessoais do usuário removido.
