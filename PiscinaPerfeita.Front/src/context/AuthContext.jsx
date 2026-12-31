@@ -9,8 +9,10 @@ import {
   useEffect,
   useCallback,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   authService,
+  descartarSessao,
   registrarSessaoHandlers,
   setAccessToken,
 } from "../config/services.js";
@@ -46,6 +48,7 @@ function clearUserCache() {
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
   const [token, _setToken] = useState(null); // mantido apenas em memória
   const [user, setUser] = useState(readCachedUser()); // estado otimista
   const [bootstrapping, setBootstrapping] = useState(true);
@@ -65,6 +68,20 @@ export function AuthProvider({ children }) {
     _setToken(newToken);
   }, []);
 
+  // Ponto único de toda saída: logout, sessão expirada e exclusão da conta. As
+  // chaves do cache não têm usuário nem Local: sem limpar, quem entrasse em
+  // seguida na mesma aba veria os dados da sessão anterior. clear() também
+  // cancela as consultas em voo. Devolve o token descartado, para o logout.
+  const encerrarSessaoLocal = useCallback(() => {
+    const tokenAnterior = descartarSessao();
+    clearUserCache();
+    _setToken(null);
+    setUser(null);
+    setError(null);
+    queryClient.clear();
+    return tokenAnterior;
+  }, [queryClient]);
+
   useEffect(() => {
     registrarSessaoHandlers({
       onSessaoRenovada: (sessao) => {
@@ -72,13 +89,9 @@ export function AuthProvider({ children }) {
         setUser(sessao.user);
         saveUserCache(sessao.user);
       },
-      onSessaoExpirada: () => {
-        clearUserCache();
-        setToken(null);
-        setUser(null);
-      },
+      onSessaoExpirada: encerrarSessaoLocal,
     });
-  }, []);
+  }, [encerrarSessaoLocal]);
 
   // Tentativa inicial de restauração da sessão via Refresh Token
   useEffect(() => {
@@ -116,19 +129,9 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Só limpa o estado local. Usado sozinho depois de excluir a própria conta:
-  // o backend já revogou as sessões, e chamar o logout daria 401.
-  const encerrarSessaoLocal = useCallback(() => {
-    clearUserCache();
-    setToken(null);
-    setUser(null);
-    setError(null);
-  }, []);
-
   const logout = useCallback(() => {
-    authService.logout().catch(() => {});
-    encerrarSessaoLocal();
-  }, []);
+    authService.logout(encerrarSessaoLocal());
+  }, [encerrarSessaoLocal]);
 
   // Login com Google. Retorna { ok, convitePendente } em vez de só
   // true/false: "convite pendente" não é bem um erro — é um sinal pra

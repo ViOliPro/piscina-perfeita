@@ -52,6 +52,13 @@ import {
 // Helper base
 // ----------------------------------------------------------
 let refreshPromise = null;
+
+// Muda a cada saída e a cada login. Uma resposta que começou em outra geração é
+// da sessão anterior e não pode ser usada.
+let geracaoSessao = 0;
+
+// Revogação em andamento do logout; o próximo login espera por ela.
+let saidaPendente = Promise.resolve();
 let onSessaoRenovada = null;
 let onSessaoExpirada = null;
 
@@ -69,6 +76,19 @@ export function setAccessToken(token) {
   currentAccessToken = token;
 }
 
+// Descarta a sessão neste módulo e devolve o token que valia até aqui, que o
+// logout ainda precisa para revogar a sessão no servidor.
+export function descartarSessao() {
+  const token = currentAccessToken;
+  geracaoSessao++;
+  currentAccessToken = null;
+  return token;
+}
+
+function conferirGeracao(geracao) {
+  if (geracao !== geracaoSessao) throw new Error("Sessão encerrada.");
+}
+
 export function registrarSessaoHandlers(handlers) {
   onSessaoRenovada = handlers.onSessaoRenovada;
   onSessaoExpirada = handlers.onSessaoExpirada;
@@ -80,8 +100,9 @@ export function registrarSessaoHandlers(handlers) {
   };
 }
 
-// Executa e centraliza todas as tentativas de Refresh Token
-function tentarRefresh() {
+// Chama o endpoint de refresh, sem aplicar o resultado à sessão. Chamadas
+// simultâneas dividem a mesma requisição, porque o cookie só vale uma vez.
+function buscarRefresh() {
   if (!refreshPromise) {
     refreshPromise = fetch(API_ENDPOINTS.refresh, {
       method: "POST",
@@ -89,13 +110,7 @@ function tentarRefresh() {
     })
       .then(async (res) => {
         if (!res.ok) throw new Error("Sessão expirada ou inválida.");
-        const sessao = fromApiAuth(await res.json());
-        onSessaoRenovada?.(sessao);
-        return sessao;
-      })
-      .catch((err) => {
-        onSessaoExpirada?.();
-        throw err;
+        return fromApiAuth(await res.json());
       })
       .finally(() => {
         // Evita zerar a promessa na mesma micro-task
@@ -107,8 +122,63 @@ function tentarRefresh() {
   return refreshPromise;
 }
 
+// Executa e centraliza todas as tentativas de Refresh Token
+async function tentarRefresh() {
+  const geracao = geracaoSessao;
+  let sessao;
+  try {
+    sessao = await buscarRefresh();
+  } catch (err) {
+    if (geracao === geracaoSessao) onSessaoExpirada?.();
+    throw err;
+  }
+  // Se a pessoa saiu durante o refresh, a resposta não pode reabrir a sessão.
+  conferirGeracao(geracao);
+  onSessaoRenovada?.(sessao);
+  return sessao;
+}
+
+// Revoga a sessão no servidor. Não usa request(): com o token vencido, o refresh
+// de lá reabriria a sessão. Aqui o token novo serve só para o próprio logout.
+async function revogarSessao(token) {
+  const geracao = geracaoSessao;
+  const enviar = (accessToken) =>
+    fetch(API_ENDPOINTS.logout, {
+      method: "POST",
+      credentials: "include",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+  // Um refresh em voo troca o cookie: só depois dele dá para revogar o atual.
+  let tokenAtual = token;
+  if (refreshPromise) {
+    tokenAtual = await refreshPromise.then(
+      (sessao) => sessao.accessToken,
+      () => token,
+    );
+    if (geracao !== geracaoSessao) return; // já houve outro login
+  }
+
+  const res = await enviar(tokenAtual);
+  if (res.status !== 401 || geracao !== geracaoSessao) return;
+
+  const sessao = await buscarRefresh();
+  if (geracao === geracaoSessao) await enviar(sessao.accessToken);
+}
+
+// Antes de um login: um logout atrasado revogaria o cookie da sessão nova. O
+// limite de tempo evita travar o login se o servidor não responder.
+async function prepararLogin() {
+  await Promise.race([
+    saidaPendente,
+    new Promise((resolve) => setTimeout(resolve, 5000)),
+  ]);
+  geracaoSessao++;
+}
+
 async function request(url, options = {}, _retry = true) {
   const token = currentAccessToken;
+  const geracao = geracaoSessao;
 
   const res = await fetch(url, {
     credentials: "include", // Envia cookies httpOnly do refresh token
@@ -119,6 +189,8 @@ async function request(url, options = {}, _retry = true) {
     },
     ...options,
   });
+
+  conferirGeracao(geracao);
 
   // Tratamento de Token Expirado (401)
   if (res.status === 401 && _retry) {
@@ -145,6 +217,7 @@ async function request(url, options = {}, _retry = true) {
   // res.json() direto nesses casos estoura "Unexpected end of JSON input"
   // porque o corpo vem vazio — não é exclusividade do 204.
   const texto = await res.text();
+  conferirGeracao(geracao);
   return texto ? JSON.parse(texto) : null;
 }
 
@@ -179,6 +252,7 @@ const del = (url) => request(url, { method: "DELETE" });
 // ----------------------------------------------------------
 export const authService = {
   login: async (formDto) => {
+    await prepararLogin();
     const res = await fetch(API_ENDPOINTS.login, {
       method: "POST",
       credentials: "include",
@@ -192,17 +266,21 @@ export const authService = {
     return fromApiAuth(await res.json());
   },
 
-  loginGoogle: (idToken) =>
-    post(API_ENDPOINTS.loginGoogle, toApiGoogleLogin({ idToken }), {
+  loginGoogle: async (idToken) => {
+    await prepararLogin();
+    return post(API_ENDPOINTS.loginGoogle, toApiGoogleLogin({ idToken }), {
       retry: false,
-    }).then(fromApiAuth),
+    }).then(fromApiAuth);
+  },
 
-  completarConviteGoogle: (idToken, aceiteTermos) =>
-    post(
+  completarConviteGoogle: async (idToken, aceiteTermos) => {
+    await prepararLogin();
+    return post(
       API_ENDPOINTS.completarConviteGoogle,
       toApiCompletarConviteGoogle({ idToken, aceiteTermos }),
       { retry: false },
-    ).then(fromApiAuth),
+    ).then(fromApiAuth);
+  },
 
   forgotPassword: (dto) => post(API_ENDPOINTS.forgotPassword, dto),
   resetPassword: (dto) => post(API_ENDPOINTS.resetPassword, dto),
@@ -216,7 +294,12 @@ export const authService = {
   // Reaproveita o fluxo unificado de tentarRefresh
   refresh: () => tentarRefresh(),
 
-  logout: () => post(API_ENDPOINTS.logout, {}),
+  // Recebe o token devolvido por descartarSessao(). Nunca rejeita: se o servidor
+  // não responder, a pessoa já saiu nesta aba.
+  logout: (token) => {
+    saidaPendente = revogarSessao(token).catch(() => {});
+    return saidaPendente;
+  },
   aceitarTermos: () => post(API_ENDPOINTS.aceitarTermos, {}),
 };
 

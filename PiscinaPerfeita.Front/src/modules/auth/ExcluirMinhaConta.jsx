@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { ROLES } from "../../config/index.js";
 import { Button, Modal } from "../../components/ui/index.jsx";
@@ -36,7 +35,6 @@ const listaStyle = {
  */
 export default function ExcluirMinhaConta({ possuiSenha }) {
   const { user, encerrarSessaoLocal } = useAuth();
-  const queryClient = useQueryClient();
   const [aberto, setAberto] = useState(false);
   const [valor, setValor] = useState("");
   const [erro, setErro] = useState(null);
@@ -78,9 +76,9 @@ export default function ExcluirMinhaConta({ possuiSenha }) {
       return;
     }
 
-    // Sem sessão, o App mostra a tela de login.
+    // Sem sessão, o App mostra a tela de login. Sem logout(): o backend já
+    // revogou as sessões, e a chamada daria 401.
     encerrarSessaoLocal();
-    queryClient.clear();
   }
 
   const titulo = (
