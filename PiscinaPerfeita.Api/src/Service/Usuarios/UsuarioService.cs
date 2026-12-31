@@ -282,24 +282,10 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             await DesativarConta(id, pelaPropriaPessoa: true);
         }
 
-        // A senha da conta de demonstração é pública (README): sem isto, qualquer
-        // visitante poderia excluí-la ou trocar o e-mail e ficar com ela. O e-mail
-        // vem sempre do banco; configuração vazia não protege nenhuma conta.
-        private bool EhContaDemonstracao(string? emailGravado)
-        {
-            var emailDemonstracao = _config["ContaDemonstracao:Email"];
-
-            return !string.IsNullOrWhiteSpace(emailDemonstracao)
-                && string.Equals(
-                    emailGravado?.Trim(),
-                    emailDemonstracao.Trim(),
-                    StringComparison.OrdinalIgnoreCase
-                );
-        }
-
+        // O e-mail vem sempre do banco, nunca do token nem da requisição.
         private void GarantirNaoEhContaDemonstracao(string? emailGravado)
         {
-            if (EhContaDemonstracao(emailGravado))
+            if (_config.EhContaDemonstracao(emailGravado))
                 throw new PermissaoNegadaException(
                     "Esta é a conta de demonstração: o perfil não pode ser alterado nem excluído."
                 );
@@ -569,7 +555,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 CreatedAt = usuarioDb.CreatedAt,
                 LocalId = usuarioDb.LocalId,
                 PossuiSenha = !string.IsNullOrWhiteSpace(comSenha?.SenhaHash),
-                ContaDemonstracao = EhContaDemonstracao(usuarioDb.Email),
+                ContaDemonstracao = _config.EhContaDemonstracao(usuarioDb.Email),
             };
         }
 
@@ -675,6 +661,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 resetToken is null
                 || resetToken.UsadoEm is not null
                 || resetToken.ExpiraEm < DateTime.UtcNow
+                || _config.EhContaDemonstracao(resetToken.Usuario.Email)
             )
                 throw new InvalidOperationException("Link inválido ou expirado.");
 
@@ -698,7 +685,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         public async Task EsqueciSenha(EsqueciSenhaRequestDto dto)
         {
             var usuario = await _usuariosRepository.GetByEmail(dto.Email);
-            if (usuario is null)
+            // Conta de demonstração: sai em silêncio, como em e-mail não cadastrado.
+            if (usuario is null || _config.EhContaDemonstracao(usuario.Email))
                 return;
 
             var linkPasswordResetToken = await PasswordResetToken(usuario.Email);
