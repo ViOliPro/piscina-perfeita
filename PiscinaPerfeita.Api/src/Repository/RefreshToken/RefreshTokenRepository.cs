@@ -33,8 +33,7 @@ public class RefreshTokenRepository : IRefreshTokenRepository
         await _context.SaveChangesAsync();
     }
 
-    // Ainda não usado (fica pronto pra detecção de reuso, que combinamos
-    // deixar pra depois) — revoga toda a cadeia de sessões de um usuário.
+    // Revoga todas as sessões de um usuário — usado ao desativar a conta.
     public async Task RevokeAllByUsuario(Guid usuarioId)
     {
         var ativos = await _context

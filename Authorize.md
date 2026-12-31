@@ -28,7 +28,11 @@
 - GET - (Listar) - Administrador
 - POST - (Cadastrar) - Administrador
 - PUT - (Editar) - Administrador
-- DELETE - (Deletar) - Administrador
+- DELETE - (Deletar) - Administrador remove só o acesso ao próprio Local; SuperAdmin desativa a conta
+
+## POLICY AUDITORIA
+
+- GET - (Listar) - Administrador
 
 ## POLICY USUARIOLOCAL
 

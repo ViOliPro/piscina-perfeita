@@ -7,9 +7,11 @@ using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Helpers.Security;
 using PiscinaPerfeita.Api.Models;
+using PiscinaPerfeita.Api.Repository;
 using PiscinaPerfeita.Api.Repository.Locais;
 using PiscinaPerfeita.Api.Repository.Usuarios;
 using PiscinaPerfeita.Api.Repository.UsuariosLocal;
+using PiscinaPerfeita.Api.Service.Audit;
 using PiscinaPerfeita.Api.Service.Email;
 
 namespace PiscinaPerfeita.Api.Service.Usuarios
@@ -23,6 +25,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         private readonly IConfiguration _config;
         private readonly IEmailService _email;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IAuditService _audit;
 
         public UsuarioService(
             IUsuarioRepository usuariosRepository,
@@ -31,7 +35,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             ILocalRepository locaisRepository,
             IConfiguration config,
             IEmailService email,
-            IUnitOfWork unitOfWork
+            IUnitOfWork unitOfWork,
+            IRefreshTokenRepository refreshTokenRepository,
+            IAuditService audit
         )
         {
             _usuariosRepository =
@@ -45,6 +51,10 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _email = email ?? throw new ArgumentNullException(nameof(email));
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+            _refreshTokenRepository =
+                refreshTokenRepository
+                ?? throw new ArgumentNullException(nameof(refreshTokenRepository));
+            _audit = audit ?? throw new ArgumentNullException(nameof(audit));
         }
 
         public async Task<List<UsuarioResponseDto>> Show()
@@ -155,13 +165,39 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
             await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
 
+            // A conta vale para todos os Locais: quem troca o e-mail ou a senha
+            // de outra pessoa consegue entrar como ela em Locais que não
+            // administra.
+            var podeTrocarCredenciais = _user.IsSuperAdmin() || id == _user.GetUserId();
+            if (!podeTrocarCredenciais)
+            {
+                if (!string.IsNullOrEmpty(dto.SenhaHash))
+                    throw new PermissaoNegadaException(
+                        "Você não pode trocar a senha de outra pessoa. Peça que ela use \"Esqueci minha senha\" na tela de login."
+                    );
+
+                // O front reenvia o e-mail atual ao editar o nome; só a mudança
+                // de fato é recusada.
+                if (
+                    !string.IsNullOrWhiteSpace(dto.Email)
+                    && !dto.Email.Trim()
+                        .Equals(usuario.Email?.Trim(), StringComparison.OrdinalIgnoreCase)
+                )
+                    throw new PermissaoNegadaException(
+                        "Você não pode trocar o e-mail de outra pessoa. Só ela mesma, em \"Meu perfil\", ou um SuperAdmin pode fazer isso."
+                    );
+            }
+
             var roleMudou = dto.Role.HasValue && dto.Role.Value != usuario.Role;
 
             var usuarioDb = new Usuario
             {
                 Id = id,
                 Nome = !string.IsNullOrEmpty(dto.Nome) ? dto.Nome : usuario.Nome,
-                Email = !string.IsNullOrEmpty(dto.Email) ? dto.Email : usuario.Email,
+                Email =
+                    podeTrocarCredenciais && !string.IsNullOrWhiteSpace(dto.Email)
+                        ? dto.Email
+                        : usuario.Email,
                 SenhaHash = !string.IsNullOrEmpty(dto.SenhaHash)
                     ? BCrypt.Net.BCrypt.HashPassword(dto.SenhaHash)
                     : getPassword?.SenhaHash,
@@ -183,8 +219,17 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             };
         }
 
+        // Usuário nunca é apagado fisicamente. O Administrador só tira o acesso
+        // ao próprio Local; desativar a conta, que vale para todos os Locais, é
+        // exclusivo do SuperAdmin.
         public async Task Delete(Guid id)
         {
+            // Evita que o sistema fique sem nenhum SuperAdmin.
+            if (_user.IsSuperAdmin() && id == _user.GetUserId())
+                throw new InvalidOperationException(
+                    "Você não pode desativar a própria conta. Peça a outro SuperAdmin."
+                );
+
             var usuarioDb = await _usuariosRepository.GetById(id);
             if (usuarioDb == null)
             {
@@ -196,7 +241,58 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             // Administrador Pai vale sempre.
             await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: true);
 
-            await _usuariosRepository.Delete(id);
+            if (_user.IsSuperAdmin())
+                await DesativarConta(id);
+            else
+                await RemoverDoLocal(id, _user.GetLocalId());
+        }
+
+        private async Task RemoverDoLocal(Guid id, Guid localId)
+        {
+            await _unitOfWork.ExecuteAsync(async () =>
+            {
+                await _usuariosLocalRepository.DeleteByUsuarioELocal(id, localId);
+                // O perfil vem do JWT: sem a rotação, o token atual continuaria
+                // dando acesso a este Local por até 1h.
+                await _usuariosRepository.RotateSecurityStamp(id);
+            });
+
+            await _audit.WriteAsync(
+                new AuditEntry
+                {
+                    Action = AuditActions.UsuarioRemoveLocal,
+                    EntityType = "Usuario",
+                    EntityId = id,
+                    LocalId = localId,
+                    Summary = "Acesso do usuário ao Local removido",
+                }
+            );
+        }
+
+        private async Task DesativarConta(Guid id)
+        {
+            await _unitOfWork.ExecuteAsync(async () =>
+            {
+                // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
+                await _usuariosRepository.ApagarConvitesRecebidos(id);
+                await _usuariosRepository.InvalidarConvitesEmitidos(id);
+                await _usuariosRepository.Anonimizar(id);
+                await _usuariosLocalRepository.DeleteAllByUsuario(id);
+                await _refreshTokenRepository.RevokeAllByUsuario(id);
+                await _usuariosRepository.InvalidarPasswordResetTokens(id);
+            });
+
+            // Sem nome, e-mail ou CPF: a auditoria não pode guardar o que a
+            // desativação acabou de apagar.
+            await _audit.WriteAsync(
+                new AuditEntry
+                {
+                    Action = AuditActions.UsuarioDelete,
+                    EntityType = "Usuario",
+                    EntityId = id,
+                    Summary = "Conta de usuário desativada e anonimizada",
+                }
+            );
         }
 
         // Garante que o usuário-alvo (id) está vinculado, com vínculo ATIVO,
@@ -213,11 +309,18 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             if (_user.IsSuperAdmin())
                 return;
 
-            var localAtivo = _user.GetLocalId();
-            if (localAtivo == Guid.Empty)
-                throw new UnauthorizedAccessException(
+            // GetCurrentUser, e não GetLocalId: este lança 401 quando falta o
+            // Local, e aqui o usuário está autenticado, só não pode agir (403).
+            var usuarioLogado = await _user.GetCurrentUser();
+            if (usuarioLogado.UserId == null)
+                throw new UnauthorizedAccessException("Usuário não autenticado no sistema.");
+
+            if (usuarioLogado.LocalId == null || usuarioLogado.LocalId == Guid.Empty)
+                throw new PermissaoNegadaException(
                     "Selecione um Local ativo para gerenciar usuários."
                 );
+
+            var localAtivo = usuarioLogado.LocalId.Value;
 
             var vinculo = await _usuariosLocalRepository.Vinculo(usuarioAlvoId, localAtivo);
 
@@ -227,8 +330,19 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             if (vinculo == null)
                 throw new KeyNotFoundException($"Usuario com id {usuarioAlvoId} não encontrado");
 
-            if (protegerAdministradorPai && vinculo.EhAdministradorPai)
-                throw new UnauthorizedAccessException(
+            // Com vínculos duplicados, o encontrado acima pode não ser o do
+            // Administrador Pai; por isso conferimos todos.
+            if (
+                protegerAdministradorPai
+                && (
+                    vinculo.EhAdministradorPai
+                    || await _usuariosLocalRepository.EhAdministradorPaiNoLocal(
+                        usuarioAlvoId,
+                        localAtivo
+                    )
+                )
+            )
+                throw new PermissaoNegadaException(
                     "Somente o SuperAdmin pode alterar ou remover o Administrador responsável por este Local."
                 );
         }
@@ -251,7 +365,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = dto.Nome,
                 Email = dto.Email,
-                Cpf = dto.Cpf,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(dto.SenhaHash),
                 Role = dto.Role,
             };
@@ -387,12 +500,18 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 usuarioDb.SecurityStamp = Guid.NewGuid().ToString(); // Atualiza o SecurityStamp para invalidar tokens antigos
             }
 
+            // O repositório grava SenhaHash sempre, e GetById não o carrega: sem
+            // buscar a senha atual, salvar o perfil a apagaria. Fica nula em
+            // conta que só entra com o Google.
+            var senhaAtual = await _usuariosRepository.GetPasswordById(userId.Value);
+
             // Atualizar os dados do usuário
             var newUsuario = new Usuario
             {
                 Nome = !string.IsNullOrEmpty(dto.Nome) ? dto.Nome : usuarioDb.Nome,
                 Email = !string.IsNullOrEmpty(dto.Email) ? dto.Email : usuarioDb.Email,
-                Cpf = !string.IsNullOrEmpty(dto.Cpf) ? dto.Cpf : usuarioDb.Cpf,
+                Cpf = usuarioDb.Cpf,
+                SenhaHash = senhaAtual?.SenhaHash,
                 Role = usuarioDb.Role, // O usuário não pode alterar sua própria role
                 SecurityStamp = usuarioDb.SecurityStamp, // Mantém o SecurityStamp atual, a menos que o e-mail seja alterado
             };
@@ -402,8 +521,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             return new UsuarioResponseDto
             {
                 Id = usuarioDb.Id,
-                Nome = usuarioDb.Nome,
-                Email = usuarioDb.Email ?? string.Empty,
+                Nome = newUsuario.Nome,
+                Email = newUsuario.Email ?? string.Empty,
                 Cpf = usuarioDb.Cpf ?? string.Empty,
                 LocalId = usuarioDb.LocalId,
             };
@@ -598,7 +717,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = dto.Nome,
                 Email = convite.Email,
-                Cpf = dto.Cpf,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(dto.Senha),
                 Role = convite.Role,
                 TermosAceitosVersao = LegalConstants.VersaoTermosAtual,
@@ -683,7 +801,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         public async Task<Usuario?> CompletarConviteGoogleAsync(
             string email,
             string nome,
-            string? cpf,
             bool aceiteTermos
         )
         {
@@ -713,7 +830,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = nome,
                 Email = email,
-                Cpf = cpf,
                 SenhaHash = null,
                 LoginGoogle = true,
                 Role = convite.Role,

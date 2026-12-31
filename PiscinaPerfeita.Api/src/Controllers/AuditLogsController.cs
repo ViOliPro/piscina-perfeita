@@ -24,9 +24,10 @@ public class AuditLogsController : ControllerBase
     /// <summary>
     /// Lista eventos de auditoria do Local ativo (ou filtro livre para SuperAdmin).
     /// GET /api/audit-logs?de=&amp;ate=&amp;action=&amp;entityType=&amp;usuarioId=&amp;limit=50
+    /// Restrito a Administrador: os eventos expõem IP e e-mail.
     /// </summary>
     [HttpGet]
-    [Authorize(Policy = Policies.Listar)]
+    [Authorize(Policy = Policies.VisualizarAuditoria)]
     public async Task<ActionResult<IEnumerable<AuditLogResponseDto>>> List(
         [FromQuery] DateTimeOffset? de = null,
         [FromQuery] DateTimeOffset? ate = null,

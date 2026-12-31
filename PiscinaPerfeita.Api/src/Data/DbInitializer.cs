@@ -20,7 +20,6 @@ namespace PiscinaPerfeita.Api.Data
             {
                 Nome = configuration["ADMIN_NAME"] ?? "Admin",
                 Email = configuration["ADMIN_EMAIL"],
-                Cpf = configuration["ADMIN_CPF"],
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(configuration["ADMIN_PASSWORD"]),
                 Role = Role.SuperAdmin,
             };

@@ -1,6 +1,6 @@
 # Política de Privacidade — Piscina Perfeita
 
-_Última atualização: [19/08/2026]_
+_Última atualização: [31/12/2026]_
 
 ---
 
@@ -30,14 +30,21 @@ O Piscina Perfeita é destinado a síndicos moradores e síndicos profissionais 
 | Perfil de acesso (Administrador, Operador, Visualizador) | Controle de permissões dentro do Local                           |
 | Vínculo com o Local/condomínio                           | Isolamento de dados entre clientes (multi-tenant)                |
 
+**Login com Google (opcional):** quando você entra com o Google, lemos o seu nome, o seu e-mail e a informação de que esse e-mail foi verificado. Se for o seu primeiro acesso, o nome e o e-mail são guardados no cadastro. Também guardamos a indicação de que a conta usa o login com Google. Não recebemos a sua senha do Google.
+
+**Convites:** o e-mail da pessoa convidada é guardado no registro do convite e usado para enviar o link de cadastro. Esse registro continua guardado depois que o convite é usado ou expira, e é apagado quando a conta desse e-mail é excluída.
+
+**CPF:** não pedimos o seu CPF. Contas antigas podem ter um CPF informado antes, que continua guardado até a exclusão da conta.
+
 ### 3.2 Dados gerados pelo uso do sistema
 
 | Dado                                                                        | Finalidade                                       |
 | --------------------------------------------------------------------------- | ------------------------------------------------ |
 | Registros de análises de água (pH, cloro, alcalinidade, temperatura)        | Histórico técnico da(s) piscina(s) do condomínio |
 | Movimentações de estoque (entradas, saídas, aplicações, descartes, ajustes) | Controle de inventário e rastreabilidade         |
+| Registros de auditoria (ver abaixo)                                         | Segurança e rastreabilidade das ações no sistema |
 
-**Não coletamos, hoje, registros de log de acesso** (IP, horário de login, dispositivo). Essa funcionalidade está prevista para uma versão futura, como parte do reforço de segurança e auditoria do sistema. Caso seja implementada, esta política será atualizada com antecedência para refletir a nova coleta antes de entrar em vigor.
+**Registros de auditoria:** guardamos registros das tentativas de login com e-mail e senha, com ou sem sucesso, e de ações relevantes feitas no sistema. Eles podem conter data e hora, a ação realizada, o usuário, o e-mail, o endereço IP e a identificação do navegador. O login com Google não gera registro de tentativa de login. Dentro do sistema, só o Administrador do Local, para os registros do próprio Local, e o administrador geral do serviço podem consultá-los.
 
 ### 3.3 O que não coletamos
 
@@ -67,13 +74,18 @@ Podemos utilizar prestadores de serviço estritamente técnicos, necessários pa
 
 ## 7. Por quanto tempo guardamos seus dados
 
-Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Caso solicite a exclusão da conta (seção 8), seus dados pessoais são removidos, exceto quando a lei exigir retenção por período determinado.
+Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Quando a conta é excluída (seção 8), apagamos do cadastro o nome, o e-mail, a senha e o CPF, se houver, de forma irreversível. São mantidos:
+
+- **Registros operacionais** (piscinas, análises de água, estoque, aplicações e movimentações), que fazem parte do histórico do condomínio e passam a aparecer como "Usuário removido".
+- **Registros de auditoria** (seção 3.2), que podem conter o e-mail, o endereço IP e a identificação do navegador usados antes da exclusão.
+
+Um Administrador pode remover o acesso de uma pessoa ao condomínio dele. Isso não exclui a conta.
 
 ## 8. Seus direitos como titular dos dados
 
 Você pode, mediante solicitação ao e-mail de contato:
 
-- **Solicitar a exclusão da sua conta** e dos dados pessoais associados.
+- **Solicitar a exclusão da sua conta** e dos dados pessoais do cadastro (a seção 7 explica o que é mantido).
 - **Solicitar a correção/alteração de dados** incorretos ou desatualizados.
 
 Esses dois direitos já contam com fluxo de atendimento no lançamento atual. Os demais direitos previstos na LGPD (art. 18) — como confirmação de tratamento, acesso aos dados, portabilidade e informação sobre compartilhamento — também podem ser exercidos mediante solicitação por e-mail, e serão atendidos manualmente até que existam telas de autoatendimento para isso.

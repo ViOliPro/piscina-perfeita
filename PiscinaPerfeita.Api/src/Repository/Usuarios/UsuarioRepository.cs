@@ -6,6 +6,8 @@ namespace PiscinaPerfeita.Api.Repository.Usuarios;
 
 public class UsuarioRepository : IUsuarioRepository
 {
+    private const string NomeUsuarioRemovido = "Usuário removido";
+
     private readonly Data.PiscinaPerfeitaContext _context;
 
     public UsuarioRepository(Data.PiscinaPerfeitaContext context)
@@ -13,10 +15,21 @@ public class UsuarioRepository : IUsuarioRepository
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }
 
+    // Conta desativada não é encontrada por nenhuma busca nem alterada por
+    // nenhuma escrita deste repositório; é isso que impede login, renovação de
+    // sessão, troca de Local e redefinição de senha. O filtro fica aqui, e não
+    // no contexto, para o histórico continuar visível (ver Usuario.ExcluidoEm).
+    private Task<Usuario?> BuscarAtivo(Guid id) =>
+        _context.Usuarios.FirstOrDefaultAsync(u => u.Id == id && u.ExcluidoEm == null);
+
+    public Task<bool> EstaExcluido(Guid id) =>
+        _context.Usuarios.AnyAsync(u => u.Id == id && u.ExcluidoEm != null);
+
     public async Task<List<UsuarioResponseDto>> Show()
     {
         return await _context
-            .Usuarios.Select(u => new UsuarioResponseDto
+            .Usuarios.Where(u => u.ExcluidoEm == null)
+            .Select(u => new UsuarioResponseDto
             {
                 Id = u.Id,
                 Nome = u.Nome,
@@ -37,6 +50,7 @@ public class UsuarioRepository : IUsuarioRepository
         var usuarioDto = await _context
             .Usuarios.Where(u =>
                 u.Role == Role.Usuario
+                && u.ExcluidoEm == null
                 && u.UsuariosLocais.Any(ul => ul.LocalId == localId && ul.Ativo)
             )
             .Select(u => new UsuarioResponseDto
@@ -65,7 +79,7 @@ public class UsuarioRepository : IUsuarioRepository
     public async Task<UsuarioResponseDto?> GetByIdDto(Guid id)
     {
         var usuarioDto = await _context
-            .Usuarios.Where(u => u.Id == id)
+            .Usuarios.Where(u => u.Id == id && u.ExcluidoEm == null)
             .Select(u => new UsuarioResponseDto
             {
                 Id = u.Id,
@@ -92,7 +106,7 @@ public class UsuarioRepository : IUsuarioRepository
 
     public async Task Update(Guid id, Usuario usuario)
     {
-        var user = await _context.Usuarios.FindAsync(id);
+        var user = await BuscarAtivo(id);
         if (user == null)
             throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
 
@@ -117,7 +131,7 @@ public class UsuarioRepository : IUsuarioRepository
     // passado pra ele era montado do zero sem preencher esse campo.
     public async Task UpdateUltimoLocal(Guid id, Guid localId)
     {
-        var user = await _context.Usuarios.FindAsync(id);
+        var user = await BuscarAtivo(id);
         if (user == null)
             throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
 
@@ -128,7 +142,7 @@ public class UsuarioRepository : IUsuarioRepository
 
     public async Task AceitarTermos(Guid id, string versao)
     {
-        var user = await _context.Usuarios.FindAsync(id);
+        var user = await BuscarAtivo(id);
         if (user == null)
             throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
 
@@ -138,23 +152,69 @@ public class UsuarioRepository : IUsuarioRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task Delete(Guid id)
+    // ExecuteUpdate em vez de carregar e salvar: a execution strategy pode repetir
+    // a transação, e uma entidade já marcada como salva no ChangeTracker não seria
+    // gravada de novo — a conta pareceria desativada sem ter sido.
+    public async Task Anonimizar(Guid id)
     {
-        var user = await _context.Usuarios.FirstOrDefaultAsync(m => m.Id == id);
-        if (user == null)
-        {
-            throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
-        }
+        var agora = DateTimeOffset.UtcNow;
+        var novoStamp = Guid.NewGuid().ToString();
 
-        _context.Remove(user);
-        await _context.SaveChangesAsync();
+        var alterados = await _context
+            .Usuarios.Where(u => u.Id == id && u.ExcluidoEm == null)
+            .ExecuteUpdateAsync(s =>
+                s.SetProperty(u => u.Nome, NomeUsuarioRemovido)
+                    .SetProperty(u => u.Email, (string?)null)
+                    .SetProperty(u => u.Cpf, (string?)null)
+                    .SetProperty(u => u.SenhaHash, (string?)null)
+                    .SetProperty(u => u.LoginGoogle, false)
+                    .SetProperty(u => u.SecurityStamp, novoStamp)
+                    .SetProperty(u => u.ExcluidoEm, agora)
+            );
+
+        if (alterados == 0)
+            throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
+    }
+
+    public async Task InvalidarPasswordResetTokens(Guid usuarioId)
+    {
+        var agora = DateTime.UtcNow;
+
+        await _context
+            .PasswordResetTokens.Where(t => t.UsuarioId == usuarioId && t.UsadoEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsadoEm, agora));
+    }
+
+    // Um convite pendente deixaria a pessoa recriar o acesso logo após a
+    // desativação. Os já usados também saem: nada depende deles, e guardariam o
+    // e-mail que a anonimização apaga do cadastro.
+    public async Task ApagarConvitesRecebidos(Guid usuarioId)
+    {
+        await _context
+            .ConviteTokens.Where(c =>
+                _context.Usuarios.Any(u =>
+                    u.Id == usuarioId
+                    && u.Email != null
+                    && u.Email.ToLower() == c.Email.ToLower()
+                )
+            )
+            .ExecuteDeleteAsync();
+    }
+
+    public async Task InvalidarConvitesEmitidos(Guid usuarioId)
+    {
+        var agora = DateTime.UtcNow;
+
+        await _context
+            .ConviteTokens.Where(c => c.CriadoPorId == usuarioId && c.UsadoEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UsadoEm, agora));
     }
 
     public async Task<Usuario?> GetByEmail(string email)
     {
         var user = await _context
             .Usuarios.IgnoreQueryFilters()
-            .Where(u => u.Email == email)
+            .Where(u => u.Email == email && u.ExcluidoEm == null)
             .FirstOrDefaultAsync();
 
         return user;
@@ -162,22 +222,18 @@ public class UsuarioRepository : IUsuarioRepository
 
     public async Task<Usuario?> GetNameById(Guid id)
     {
-        var user = await _context.Usuarios.Where(u => u.Id == id).FirstOrDefaultAsync();
-
-        return user;
+        return await BuscarAtivo(id);
     }
 
     public async Task<Usuario?> GetPasswordById(Guid id)
     {
-        var user = await _context.Usuarios.Where(u => u.Id == id).FirstOrDefaultAsync();
-
-        return user ?? null;
+        return await BuscarAtivo(id);
     }
 
     public async Task<Usuario?> GetById(Guid id)
     {
         var usuarioDto = await _context
-            .Usuarios.Where(u => u.Id == id)
+            .Usuarios.Where(u => u.Id == id && u.ExcluidoEm == null)
             .Select(u => new Usuario
             {
                 Id = u.Id,
@@ -208,7 +264,9 @@ public class UsuarioRepository : IUsuarioRepository
         var token = await _context
             .PasswordResetTokens.IgnoreQueryFilters()
             .Include(t => t.Usuario)
-            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
+            .FirstOrDefaultAsync(t =>
+                t.TokenHash == tokenHash && t.Usuario.ExcluidoEm == null
+            );
 
         return token;
     }
@@ -245,7 +303,7 @@ public class UsuarioRepository : IUsuarioRepository
     // incompleta do objeto).
     public async Task RotateSecurityStamp(Guid id)
     {
-        var user = await _context.Usuarios.FindAsync(id);
+        var user = await BuscarAtivo(id);
         if (user == null)
             throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
 
@@ -272,7 +330,7 @@ public class UsuarioRepository : IUsuarioRepository
 
     public async Task MarcarLoginGoogle(Guid id)
     {
-        var user = await _context.Usuarios.FindAsync(id);
+        var user = await BuscarAtivo(id);
         if (user == null)
             throw new KeyNotFoundException($"Usuário com ID {id} não encontrado.");
 

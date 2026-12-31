@@ -4,9 +4,11 @@ using PiscinaPerfeita.Api.Data;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Models;
+using PiscinaPerfeita.Api.Repository;
 using PiscinaPerfeita.Api.Repository.Locais;
 using PiscinaPerfeita.Api.Repository.Usuarios;
 using PiscinaPerfeita.Api.Repository.UsuariosLocal;
+using PiscinaPerfeita.Api.Service.Audit;
 using PiscinaPerfeita.Api.Service.Email;
 using PiscinaPerfeita.Api.Service.Usuarios;
 using Xunit;
@@ -46,7 +48,9 @@ public class UsuarioServiceConviteTests
             new Mock<ILocalRepository>().Object,
             new Mock<IConfiguration>().Object,
             _email.Object,
-            new Mock<IUnitOfWork>().Object
+            new Mock<IUnitOfWork>().Object,
+            new Mock<IRefreshTokenRepository>().Object,
+            new Mock<IAuditService>().Object
         );
     }
 

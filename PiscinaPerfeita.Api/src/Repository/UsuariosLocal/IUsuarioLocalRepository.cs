@@ -22,6 +22,14 @@ namespace PiscinaPerfeita.Api.Repository.UsuariosLocal
 
         Task Delete(Guid id);
 
+        // Podem existir vínculos duplicados do mesmo usuário no mesmo Local; as
+        // operações abaixo consideram todos, inclusive os inativos.
+        Task DeleteByUsuarioELocal(Guid usuarioId, Guid localId);
+
+        Task DeleteAllByUsuario(Guid usuarioId);
+
+        Task<bool> EhAdministradorPaiNoLocal(Guid usuarioId, Guid localId);
+
         Task<UsuarioLocal?> Vinculo(Guid userId, Guid newLocalId);
     }
 }

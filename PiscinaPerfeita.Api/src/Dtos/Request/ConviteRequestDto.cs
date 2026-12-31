@@ -3,7 +3,7 @@ using PiscinaPerfeita.Api.Models;
 
 namespace PiscinaPerfeita.Api.Dtos.Request
 {
-    // Espelha UsuarioRequestDto, tirando Nome/Cpf/SenhaHash — quem preenche
+    // Espelha UsuarioRequestDto, tirando Nome/SenhaHash — quem preenche
     // isso é o convidado, não quem convida.
     public class ConviteRequestDto
     {
@@ -25,8 +25,6 @@ namespace PiscinaPerfeita.Api.Dtos.Request
 
         [Required(ErrorMessage = "O campo Nome é obrigatório.")]
         public string Nome { get; set; } = string.Empty;
-
-        public string Cpf { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "O campo Senha é obrigatório.")]
         public string Senha { get; set; } = string.Empty;

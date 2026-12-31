@@ -781,6 +781,10 @@ namespace PiscinaPerfeita.Api.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("email");
 
+                    b.Property<DateTimeOffset?>("ExcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("excluidoem");
+
                     b.Property<Guid?>("LocalId")
                         .HasColumnType("uuid")
                         .HasColumnName("localid");
@@ -897,7 +901,7 @@ namespace PiscinaPerfeita.Api.Migrations
                     b.HasOne("PiscinaPerfeita.Api.Models.Usuario", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_analises_usuarios_usuarioid");
 
@@ -952,7 +956,7 @@ namespace PiscinaPerfeita.Api.Migrations
                     b.HasOne("PiscinaPerfeita.Api.Models.Usuario", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_aplicacoesproduto_usuarios_usuarioid");
 
@@ -1014,7 +1018,7 @@ namespace PiscinaPerfeita.Api.Migrations
                     b.HasOne("PiscinaPerfeita.Api.Models.Usuario", "Usuario")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_estoques_usuarios_usuarioid");
 
@@ -1070,7 +1074,7 @@ namespace PiscinaPerfeita.Api.Migrations
                     b.HasOne("PiscinaPerfeita.Api.Models.Usuario", "Usuarios")
                         .WithMany()
                         .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_movimentacoes_usuarios_usuarioid");
 
@@ -1109,7 +1113,7 @@ namespace PiscinaPerfeita.Api.Migrations
                     b.HasOne("PiscinaPerfeita.Api.Models.Usuario", "Usuario")
                         .WithMany("Piscinas")
                         .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_piscinas_usuarios_usuarioid");
 

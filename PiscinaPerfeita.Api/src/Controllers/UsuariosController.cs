@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using PiscinaPerfeita.Api.Authorization;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
+using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Service.Email;
 using PiscinaPerfeita.Api.Service.Usuarios;
@@ -59,6 +60,10 @@ namespace PiscinaPerfeita.Api.Controllers
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new { message = ex.Message });
+            }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -146,18 +151,19 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
             }
         }
 
-        // Restrito a Administrador (do próprio tenant) ou SuperAdmin. O
-        // UsuarioService.Delete agora valida que o usuário-alvo pertence ao
-        // mesmo Local do Administrador logado e bloqueia a exclusão do
-        // Administrador Pai (só o SuperAdmin pode removê-lo) — antes isso
-        // não existia e qualquer Administrador podia apagar usuários de
-        // QUALQUER Local (IDOR).
+        // Administrador: remove só o vínculo do usuário com o Local ativo dele,
+        // e nunca o do Administrador Pai. SuperAdmin: desativa a conta e
+        // anonimiza os dados pessoais (irreversível). Ver UsuarioService.Delete.
         [Authorize(Policy = Policies.GerenciarUsuario)]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete(Guid id)
@@ -167,9 +173,17 @@ namespace PiscinaPerfeita.Api.Controllers
                 await _usuariosService.Delete(id);
                 return NoContent();
             }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new { message = ex.Message });
+            }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {

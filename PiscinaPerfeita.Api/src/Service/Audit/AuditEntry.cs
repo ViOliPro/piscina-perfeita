@@ -51,6 +51,7 @@ public static class AuditActions
     public const string UsuarioCreate = "Usuario.Create";
     public const string UsuarioUpdate = "Usuario.Update";
     public const string UsuarioDelete = "Usuario.Delete";
+    public const string UsuarioRemoveLocal = "Usuario.RemoveLocal";
     public const string UsuarioInvite = "Usuario.Invite";
 
     public const string LocalCreate = "Local.Create";

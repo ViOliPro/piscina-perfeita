@@ -10,7 +10,7 @@ Não há testes automatizados no repositório. Nada aqui foi executado; a revis�
 |---|---|---|---|
 | 1 | Alta | Autorização / multi-tenant | Admin de um Local consegue alterar e excluir qualquer Local |
 | 2 | Alta | Autorização / PII | Visualizador lista usuários com e-mail e CPF |
-| 3 | Alta | Rate limit | `X-Forwarded-For` era aceito de qualquer origem; limite de login podia ser burlado (**corrigido no código; falta confirmar em produção**) |
+| 3 | Alta | Rate limit | `X-Forwarded-For` era aceito de qualquer origem; limite de login podia ser burlado (**corrigido e confirmado em produção**) |
 | 4 | Alta | Estoque | Lançamentos concorrentes podem gerar saldo errado ou negativo |
 | 5 | Média | Estoque / unidades | Conversão de `cx` e `sc` para `un` é 1:1 e uso por produto soma unidades diferentes sem aviso |
 | 6 | Média | Auditoria | Aplicação aceita `UsuarioId` de outro usuário |
@@ -47,10 +47,10 @@ Não há testes automatizados no repositório. Nada aqui foi executado; a revis�
 - Consequência apontada na revisão: as políticas `login` (5 por minuto em produção) e `auth-sensitive` (10 por minuto) poderiam ser burladas trocando o IP a cada requisição.
 - Evidência de produção (consulta aos `AuditLogs` em 31/12/2026): os eventos `Auth.LoginSuccess` e `Auth.LoginFailure` só tinham IPs internos do Render (`10.x`). O último valor de `X-Forwarded-For` não é o IP do cliente, então o limite não separava os clientes corretamente e a auditoria gravava o IP errado.
 
-**Situação: corrigido no código.** O tráfego público do Render passa pelo Cloudflare, e a API passou a ler o IP do cliente de `CF-Connecting-IP`, como o [Render recomenda](https://render.com/articles/host-pocketbase-on-render). O Cloudflare escreve esse header e rejeita com 403 a requisição pública que já traga um. No `docker-compose`, sem Cloudflare, o `Caddyfile` sobrescreve o header com o IP da conexão. Sem o header, vale o IP da conexão.
+**Situação: corrigido.** O tráfego público do Render passa pelo Cloudflare, e a API passou a ler o IP do cliente de `CF-Connecting-IP`, como o [Render recomenda](https://render.com/articles/host-pocketbase-on-render). O Cloudflare escreve esse header e rejeita com 403 a requisição pública que já traga um. No `docker-compose`, sem Cloudflare, o `Caddyfile` sobrescreve o header com o IP da conexão. Sem o header, vale o IP da conexão.
 
 - **Risco restante:** a rede privada do Render não passa pelo Cloudflare; outro serviço nessa rede poderia enviar qualquer valor.
-- **Falta confirmar após o deploy:** os novos `AuditLogs` de login devem trazer o IP público do cliente, não `10.x`. Os registros antigos continuam com o IP interno.
+- **Confirmado em produção em 31/12/2026:** os logins após o deploy foram gravados em `AuditLogs` com o IP público do cliente. Os registros antigos continuam com o IP interno.
 
 ### 4. Estoque sem controle de concorrência (Alta)
 

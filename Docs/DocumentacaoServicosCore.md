@@ -39,7 +39,7 @@ O serviço de usuários cuida de:
 
 - listagem e consulta de usuários;
 - criação e atualização de perfis;
-- exclusão de contas;
+- remoção do acesso a um Local e desativação de contas;
 - recuperação de senha;
 - convite para cadastro;
 - aceite de termos;
@@ -68,6 +68,7 @@ Cria um usuário novo e também cria o vínculo `UsuarioLocal`.
 
 Regras relevantes:
 
+- o CPF não é pedido nem gravado, aqui e nos convites; se vier na requisição, é ignorado;
 - apenas `SuperAdmin` pode criar outro `SuperAdmin`;
 - um administrador comum cria usuários dentro do seu local atual;
 - o `SuperAdmin` pode definir vínculo direto com um local específico ou deixar o vínculo pendente.
@@ -78,13 +79,22 @@ Atualiza dados do usuário com cuidado de segurança.
 
 - não permite que o usuário altere sua própria role;
 - preserva `SenhaHash` caso não tenha sido enviada;
-- reinvalida `SecurityStamp` quando o e-mail muda.
+- só o `SuperAdmin` ou a própria pessoa troca e-mail e senha; o Administrador recebe 403. Reenviar o e-mail atual, com outra caixa ou espaços nas pontas, não conta como troca e o valor gravado é mantido;
+- reinvalida `SecurityStamp` quando o e-mail muda em "Meu perfil".
+
+`UpdateMyProfileAsync` ("Meu perfil") altera só nome e e-mail: a senha e o CPF já gravados são mantidos, e a resposta traz os dados salvos.
 
 #### Delete
 
-Exclui o usuário apenas após validar a pertença ao tenant atual.
+Nunca apaga o usuário fisicamente. O efeito depende de quem chama:
 
-- o administrador pai não pode ser removido ou alterado sem autorização do `SuperAdmin`.
+- **Administrador:** valida a pertença ao tenant atual, remove todos os vínculos do usuário com o Local ativo e rotaciona o `SecurityStamp`. A conta e os outros Locais não mudam;
+- **SuperAdmin:** em uma transação, anonimiza nome, e-mail, CPF e senha, preenche `ExcluidoEm`, remove os vínculos, revoga os refresh tokens, inutiliza os links de redefinição de senha, apaga os convites enviados ao e-mail da conta e invalida os convites pendentes que ela emitiu. Um convite criado depois da desativação funciona normalmente. É irreversível;
+- o administrador pai só pode ser removido ou alterado pelo `SuperAdmin`;
+- o `SuperAdmin` não pode desativar a própria conta (400);
+- as duas ações são auditadas sem dados pessoais do usuário removido.
+
+As buscas de `UsuarioRepository` ignoram contas com `ExcluidoEm`. Negação de permissão devolve 403.
 
 #### Recuperação de senha e convite
 

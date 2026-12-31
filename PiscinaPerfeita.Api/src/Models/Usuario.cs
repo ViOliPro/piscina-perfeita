@@ -20,6 +20,8 @@ namespace PiscinaPerfeita.Api.Models
         [Column("Email")]
         public string? Email { get; set; }
 
+        // Não é mais pedido em nenhum cadastro. A coluna guarda só o que contas
+        // antigas informaram, até a conta ser desativada.
         public string? Cpf { get; set; }
 
         public string? SenhaHash { get; set; }
@@ -36,6 +38,13 @@ namespace PiscinaPerfeita.Api.Models
         // efeito de comprovação (LGPD).
         public string? TermosAceitosVersao { get; set; }
         public DateTimeOffset? TermosAceitosEm { get; set; }
+
+        // Conta desativada: nome, e-mail e CPF são anonimizados, mas a linha
+        // fica, porque piscinas, análises, estoques, aplicações e movimentações
+        // apontam para ela. Não há filtro global por este campo: como a
+        // navegação para Usuario é obrigatória, o filtro esconderia esse
+        // histórico. Quem busca usuário precisa filtrar (ver UsuarioRepository).
+        public DateTimeOffset? ExcluidoEm { get; set; }
 
         [Column("CreatedAt")]
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

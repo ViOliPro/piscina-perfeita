@@ -10,7 +10,7 @@ import LegalLayout, {
 // sincronia ao revisar.
 export default function PoliticaDeCookiesPage() {
   return (
-    <LegalLayout title="Política de Cookies" updatedAt="[preencher na publicação]">
+    <LegalLayout title="Política de Cookies" updatedAt="19/08/2026">
       <p style={pStyle}>
         Cookies são pequenos arquivos de texto armazenados no seu
         navegador quando você utiliza um site ou sistema web. Eles servem

@@ -56,6 +56,7 @@ erDiagram
         string SenhaHash "bcrypt"
         enum Role "SuperAdmin=0, Usuario=1"
         datetimeoffset CreatedAt
+        datetimeoffset ExcluidoEm "nullable — conta desativada e anonimizada"
     }
 
     USUARIOS_LOCAIS {
@@ -165,6 +166,9 @@ Isso significa que **nenhuma query no código precisa filtrar por `LocalId` manu
 
 ### `Usuarios.LocalId` é legado
 O campo `LocalId` direto em `Usuarios` é anterior à introdução de `UsuariosLocais` (que permite um usuário pertencer a múltiplos Locais). Hoje o vínculo de verdade é via `UsuariosLocais`; `UltimoLocalId` guarda qual Local o usuário tinha selecionado na última sessão (pra já abrir nele da próxima vez).
+
+### `Usuarios` nunca é apagado
+Desativar uma conta preenche `ExcluidoEm` e anonimiza os dados pessoais. As FKs `UsuarioId` de `Piscinas`, `Analises`, `Estoques`, `AplicacoesProduto` e `Movimentacoes` são `RESTRICT`, para o histórico não ser apagado junto. Não há filtro global por `ExcluidoEm`: a navegação para `Usuario` é obrigatória, e o filtro esconderia esse histórico.
 
 ### `MovimentacoesEstoque` é o histórico central
 Toda alteração de saldo em `Estoques` passa por um registro em `MovimentacoesEstoque`. O enum `Tipo` define o sinal da operação (ver tabela abaixo) — a lógica de soma/subtração vive no `MovimentacaoRepository`, não no banco.

@@ -91,13 +91,13 @@ builder
                 // fazemos um Select() apenas do campo que importa. Muito mais leve para o banco.
                 var currentStamp = await dbContext
                     .Usuarios.AsNoTracking()
-                    .Where(u => u.Id == userId)
+                    .Where(u => u.Id == userId && u.ExcluidoEm == null)
                     .Select(u => u.SecurityStamp)
                     .FirstOrDefaultAsync();
 
                 if (currentStamp == null)
                 {
-                    context.Fail("Token inválido: Usuário não encontrado.");
+                    context.Fail("Token inválido: Usuário não encontrado ou desativado.");
                     return;
                 }
 

@@ -6,6 +6,6 @@ namespace PiscinaPerfeita.Api.Helpers
     // fica registrado em Usuario.TermosAceitosVersao.
     public static class LegalConstants
     {
-        public const string VersaoTermosAtual = "1.0";
+        public const string VersaoTermosAtual = "1.1";
     }
 }

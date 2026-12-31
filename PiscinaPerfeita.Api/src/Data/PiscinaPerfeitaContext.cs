@@ -102,12 +102,24 @@ public partial class PiscinaPerfeitaContext : DbContext
             entity.ToTable("Analises", "piscina-perfeita");
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()");
             entity.Property(e => e.DataAnalise).HasColumnType("timestamp with time zone");
+            // Restrict: apagar um usuário não pode apagar o histórico junto.
+            entity
+                .HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Estoque>(entity =>
         {
             entity.ToTable("Estoques", "piscina-perfeita");
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()");
+            // Restrict: apagar um usuário não pode apagar o histórico junto.
+            entity
+                .HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<MovimentacaoEstoque>(entity =>
@@ -115,6 +127,12 @@ public partial class PiscinaPerfeitaContext : DbContext
             entity.ToTable("Movimentacoes", "piscina-perfeita");
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()");
             entity.Property(e => e.DataMovimentacao).HasColumnType("timestamp with time zone");
+            // Restrict: apagar um usuário não pode apagar o histórico junto.
+            entity
+                .HasOne(e => e.Usuarios)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Piscina>(entity =>
@@ -122,11 +140,12 @@ public partial class PiscinaPerfeitaContext : DbContext
             entity.ToTable("Piscinas", "piscina-perfeita");
             entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()");
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp with time zone");
+            // Restrict: apagar um usuário não pode apagar o histórico junto.
             entity
                 .HasOne(d => d.Usuario)
                 .WithMany(p => p.Piscinas)
                 .HasForeignKey(d => d.UsuarioId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Produto>(entity =>
@@ -146,6 +165,7 @@ public partial class PiscinaPerfeitaContext : DbContext
                 .Property(e => e.CreatedAt)
                 .HasColumnType("timestamp with time zone")
                 .HasColumnName("createtat");
+            entity.Property(e => e.ExcluidoEm).HasColumnType("timestamp with time zone");
             entity.HasIndex(e => e.Email).IsUnique();
         });
 
@@ -184,6 +204,12 @@ public partial class PiscinaPerfeitaContext : DbContext
                 .HasOne(a => a.Analise)
                 .WithMany()
                 .HasForeignKey(a => a.AnaliseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // Restrict: apagar um usuário não pode apagar o histórico junto.
+            entity
+                .HasOne(e => e.Usuario)
+                .WithMany()
+                .HasForeignKey(e => e.UsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

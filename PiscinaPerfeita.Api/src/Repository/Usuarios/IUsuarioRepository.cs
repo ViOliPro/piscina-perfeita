@@ -3,6 +3,7 @@ using PiscinaPerfeita.Api.Models;
 
 namespace PiscinaPerfeita.Api.Repository.Usuarios
 {
+    // Todas as buscas ignoram contas desativadas (Usuario.ExcluidoEm).
     public interface IUsuarioRepository
     {
         Task<List<UsuarioResponseDto>> Show();
@@ -21,7 +22,18 @@ namespace PiscinaPerfeita.Api.Repository.Usuarios
         Task UpdateUltimoLocal(Guid id, Guid localId);
         Task AceitarTermos(Guid id, string versao);
 
-        Task Delete(Guid id);
+        // Desativa a conta e apaga nome, e-mail, CPF e senha. Irreversível.
+        // Não existe exclusão física: o histórico aponta para o usuário.
+        Task Anonimizar(Guid id);
+
+        Task InvalidarPasswordResetTokens(Guid usuarioId);
+
+        // Precisa rodar antes de Anonimizar: usa o e-mail que ainda está na conta.
+        Task ApagarConvitesRecebidos(Guid usuarioId);
+
+        Task InvalidarConvitesEmitidos(Guid usuarioId);
+
+        Task<bool> EstaExcluido(Guid id);
 
         Task<Usuario?> GetByEmail(string email);
 
