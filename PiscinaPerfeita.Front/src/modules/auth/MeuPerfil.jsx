@@ -36,14 +36,22 @@ export default function MeuPerfil() {
           perfil: usuario.perfil,
           local: usuario.localAtualNome,
           possuiSenha: usuario.possuiSenha,
+          contaDemonstracao: usuario.contaDemonstracao,
         });
       })
       .catch(() => setErro("Não foi possível carregar seus dados."))
       .finally(() => setCarregando(false));
   }, []);
 
+  // Só ajusta a tela: quem recusa a alteração é a API.
+  const somenteLeitura = !!perfilSomenteLeitura?.contaDemonstracao;
+  const estiloCampo = somenteLeitura
+    ? { ...inputStyle, background: "#f4f8fb", color: tokens.color.textMuted }
+    : inputStyle;
+
   async function handleSubmit(e) {
     e.preventDefault();
+    if (somenteLeitura) return;
     setErro(null);
     setSucesso(false);
 
@@ -104,6 +112,20 @@ export default function MeuPerfil() {
             : ""}
         </p>
 
+        {somenteLeitura && (
+          <p
+            style={{
+              margin: "0 0 18px",
+              fontSize: "13.5px",
+              lineHeight: 1.5,
+              color: tokens.color.text,
+            }}
+          >
+            Esta é a conta de demonstração. O perfil é somente leitura e não
+            pode ser alterado nem excluído.
+          </p>
+        )}
+
         {sucesso && (
           <div style={successBannerStyle}>Dados atualizados com sucesso.</div>
         )}
@@ -115,7 +137,8 @@ export default function MeuPerfil() {
             </label>
             <input
               id="nome"
-              style={inputStyle}
+              style={estiloCampo}
+              readOnly={somenteLeitura}
               value={form.nome}
               onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
               autoComplete="name"
@@ -129,7 +152,8 @@ export default function MeuPerfil() {
             <input
               id="email"
               type="email"
-              style={inputStyle}
+              style={estiloCampo}
+              readOnly={somenteLeitura}
               value={form.email}
               onChange={(e) =>
                 setForm((f) => ({ ...f, email: e.target.value }))
@@ -140,34 +164,38 @@ export default function MeuPerfil() {
 
           {erro && <p style={errorTextStyle}>{erro}</p>}
 
-          <button
-            type="submit"
-            disabled={salvando}
-            style={{
-              ...primaryButtonStyle(salvando),
-              marginTop: tokens.spacing(2),
-            }}
-          >
-            {salvando ? "Salvando..." : "Salvar alterações"}
-          </button>
+          {!somenteLeitura && (
+            <button
+              type="submit"
+              disabled={salvando}
+              style={{
+                ...primaryButtonStyle(salvando),
+                marginTop: tokens.spacing(2),
+              }}
+            >
+              {salvando ? "Salvando..." : "Salvar alterações"}
+            </button>
+          )}
         </form>
       </div>
 
-      <div style={cardStyle}>
-        <h3
-          style={{
-            margin: "0 0 14px",
-            fontSize: "16px",
-            color: tokens.color.text,
-          }}
-        >
-          Alterar senha
-        </h3>
-        <AlterarSenhaForm />
-      </div>
+      {!somenteLeitura && (
+        <div style={cardStyle}>
+          <h3
+            style={{
+              margin: "0 0 14px",
+              fontSize: "16px",
+              color: tokens.color.text,
+            }}
+          >
+            Alterar senha
+          </h3>
+          <AlterarSenhaForm />
+        </div>
+      )}
 
       {/* Sem os dados do perfil não dá para saber qual confirmação pedir. */}
-      {perfilSomenteLeitura && (
+      {perfilSomenteLeitura && !somenteLeitura && (
         <ExcluirMinhaConta possuiSenha={perfilSomenteLeitura.possuiSenha} />
       )}
     </div>

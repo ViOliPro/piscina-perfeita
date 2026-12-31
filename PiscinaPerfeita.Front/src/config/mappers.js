@@ -111,6 +111,8 @@ export function fromApiUsuario(raw) {
     perfil: field(raw, "perfil", "Perfil"),
     // Só vem em GET /usuarios/me; false = conta que entra só com o Google.
     possuiSenha: field(raw, "possuiSenha", "PossuiSenha"),
+    // Também só em GET /usuarios/me: true = perfil somente leitura.
+    contaDemonstracao: field(raw, "contaDemonstracao", "ContaDemonstracao"),
   };
 }
 
