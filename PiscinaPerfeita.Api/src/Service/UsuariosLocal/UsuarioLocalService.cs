@@ -143,6 +143,7 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 );
 
             var perfilMudou = usuario.Perfil != dto.Perfil;
+            var usuarioMudou = dto.UsuarioId != usuario.UsuarioId;
 
             var newUser = new UsuarioLocal
             {
@@ -166,6 +167,15 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 // o perfil errado continuaria válido por até 1h.
                 if (perfilMudou)
                     await _usuarioRepository.RotateSecurityStamp(dto.UsuarioId);
+
+                // Trocar o UsuarioId do vínculo tira o acesso do usuário antigo
+                // a esse Local. O perfil vem do JWT, então o token dele continuaria
+                // válido por até 1h sem essa rotação. Os dois usuários são rotacionados.
+                if (usuarioMudou)
+                {
+                    await _usuarioRepository.RotateSecurityStamp(usuario.UsuarioId);
+                    await _usuarioRepository.RotateSecurityStamp(dto.UsuarioId);
+                }
             });
 
             return new UsuarioLocalResponseDto
