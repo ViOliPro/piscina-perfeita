@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using PiscinaPerfeita.Api.Data;
+using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Models;
@@ -305,5 +306,56 @@ public class UsuarioServiceDeleteTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.Delete(_alvoId));
 
         VerificarNenhumaEscrita();
+    }
+
+    // Própria pessoa. Os demais cenários estão em UsuarioServiceExcluirMinhaContaTests.
+
+    private void LogarProprioAlvoSemSenha(params string[] locaisSemOutroAdministrador)
+    {
+        LogarAdministrador(_localAtivo);
+        _user.Setup(u => u.GetUserId()).Returns(_alvoId);
+        _usuarioRepository
+            .Setup(r => r.GetPasswordById(_alvoId))
+            .ReturnsAsync(new Usuario { Id = _alvoId, Role = Role.Usuario });
+        Registrar(
+            _usuarioLocalRepository.Setup(r => r.TravarLocaisAdministrados(_alvoId)),
+            "TravarLocaisAdministrados"
+        );
+        _usuarioLocalRepository
+            .Setup(r => r.LocaisSemOutroAdministrador(_alvoId))
+            .Callback(() =>
+                _escritas.Add(_emTransacao ? "Contagem" : "fora:Contagem")
+            )
+            .ReturnsAsync([.. locaisSemOutroAdministrador]);
+    }
+
+    // Contar antes de travar, ou fora da transação, deixaria dois Administradores se
+    // excluírem ao mesmo tempo.
+    [Fact]
+    public async Task ExcluirMinhaConta_Sucesso_TravaEContaNaTransacaoAntesDeGravar()
+    {
+        LogarProprioAlvoSemSenha();
+
+        await _service.ExcluirMinhaConta(new ExcluirMinhaContaRequestDto { Confirmacao = "EXCLUIR" });
+
+        Assert.Equal(["TravarLocaisAdministrados", "Contagem"], _escritas.Take(2));
+        Assert.Contains("Anonimizar", _escritas);
+        Assert.DoesNotContain(_escritas, e => e.StartsWith("fora:"));
+    }
+
+    [Fact]
+    public async Task ExcluirMinhaConta_UnicoAdministrador_NaoGravaNadaAposAContagem()
+    {
+        LogarProprioAlvoSemSenha("Local sem substituto");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () =>
+                _service.ExcluirMinhaConta(
+                    new ExcluirMinhaContaRequestDto { Confirmacao = "EXCLUIR" }
+                )
+        );
+
+        Assert.Equal(["TravarLocaisAdministrados", "Contagem"], _escritas);
+        Assert.Empty(_auditorias);
     }
 }

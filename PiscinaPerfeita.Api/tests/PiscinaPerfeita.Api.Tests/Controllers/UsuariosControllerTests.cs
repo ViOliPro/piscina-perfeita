@@ -1,6 +1,12 @@
+using System.Reflection;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 using Moq;
+using PiscinaPerfeita.Api.Authorization;
 using PiscinaPerfeita.Api.Controllers;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Helpers;
@@ -21,7 +27,10 @@ public class UsuariosControllerTests
         _controller = new UsuariosController(
             _service.Object,
             new Mock<IAuthenticatedUser>().Object
-        );
+        )
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
     }
 
     public static TheoryData<Exception, int> ExcecoesDePermissao() =>
@@ -125,5 +134,73 @@ public class UsuariosControllerTests
         Assert.Equal(403, objeto.StatusCode);
         var corpo = JsonSerializer.SerializeToElement(objeto.Value);
         Assert.Equal(mensagem, corpo.GetProperty("message").GetString());
+    }
+
+    // POST me/excluir
+
+    // Sem SameSite=None e Secure, o navegador ignora o Set-Cookie vindo de outro site; com
+    // outro Path, apagaria um cookie diferente do criado no login.
+    [Fact]
+    public async Task ExcluirMinhaConta_Sucesso_RetornaNoContentEApagaCookieDeSessao()
+    {
+        var dto = new ExcluirMinhaContaRequestDto { Senha = "SenhaDeTeste1" };
+
+        var resultado = await _controller.ExcluirMinhaConta(dto);
+
+        Assert.IsType<NoContentResult>(resultado);
+        _service.Verify(s => s.ExcluirMinhaConta(dto), Times.Once);
+        var cookie = SetCookieHeaderValue.Parse(
+            Assert.Single(_controller.Response.Headers.SetCookie)
+        );
+        Assert.Equal("pp_refresh", cookie.Name.Value);
+        Assert.Equal(string.Empty, cookie.Value.Value);
+        Assert.Equal(DateTimeOffset.UnixEpoch, cookie.Expires);
+        Assert.Equal("/api/account", cookie.Path.Value);
+        Assert.True(cookie.Secure);
+        Assert.True(cookie.HttpOnly);
+        Assert.Equal(Microsoft.Net.Http.Headers.SameSiteMode.None, cookie.SameSite);
+    }
+
+    public static TheoryData<Exception, int> ExcecoesDoExcluirMinhaConta() =>
+        new()
+        {
+            // 400, e nunca 401, que o front trata como sessão expirada.
+            { new InvalidOperationException("Senha incorreta."), 400 },
+            { new KeyNotFoundException("Usuário não encontrado."), 404 },
+        };
+
+    [Theory]
+    [MemberData(nameof(ExcecoesDoExcluirMinhaConta), DisableDiscoveryEnumeration = true)]
+    public async Task ExcluirMinhaConta_ServiceLancaExcecao_RetornaStatusEMantemCookie(
+        Exception excecao,
+        int status
+    )
+    {
+        _service
+            .Setup(s => s.ExcluirMinhaConta(It.IsAny<ExcluirMinhaContaRequestDto>()))
+            .ThrowsAsync(excecao);
+
+        var resultado = await _controller.ExcluirMinhaConta(new ExcluirMinhaContaRequestDto());
+
+        VerificarStatus(status, resultado);
+        var corpo = JsonSerializer.SerializeToElement(((ObjectResult)resultado).Value);
+        Assert.Equal(excecao.Message, corpo.GetProperty("message").GetString());
+        Assert.False(_controller.Response.Headers.ContainsKey(HeaderNames.SetCookie));
+    }
+
+    [Fact]
+    public void ExcluirMinhaConta_Metadados_PostComPoliticaERateLimitDeLogin()
+    {
+        var metodo = typeof(UsuariosController).GetMethod(
+            nameof(UsuariosController.ExcluirMinhaConta)
+        )!;
+
+        Assert.Equal("me/excluir", metodo.GetCustomAttribute<HttpPostAttribute>()?.Template);
+        Assert.Equal(
+            Policies.DeleteMeuPerfil,
+            metodo.GetCustomAttribute<AuthorizeAttribute>()?.Policy
+        );
+        Assert.Equal("login", metodo.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName);
+        Assert.Null(metodo.GetCustomAttribute<AllowAnonymousAttribute>());
     }
 }
