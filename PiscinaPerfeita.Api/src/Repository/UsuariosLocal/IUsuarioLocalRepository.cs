@@ -30,6 +30,13 @@ namespace PiscinaPerfeita.Api.Repository.UsuariosLocal
 
         Task<bool> EhAdministradorPaiNoLocal(Guid usuarioId, Guid localId);
 
+        // Trava, até o fim da transação atual, os Locais em que o usuário é
+        // Administrador ativo. Fora de uma transação não tem efeito.
+        Task TravarLocaisAdministrados(Guid usuarioId);
+
+        // Nomes dos Locais em que o usuário é o único Administrador ativo.
+        Task<List<string>> LocaisSemOutroAdministrador(Guid usuarioId);
+
         Task<UsuarioLocal?> Vinculo(Guid userId, Guid newLocalId);
     }
 }

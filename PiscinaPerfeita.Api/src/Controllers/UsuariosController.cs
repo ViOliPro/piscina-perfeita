@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using PiscinaPerfeita.Api.Authorization;
 using PiscinaPerfeita.Api.Dtos.Request;
 using PiscinaPerfeita.Api.Dtos.Response;
@@ -225,6 +226,38 @@ namespace PiscinaPerfeita.Api.Controllers
                 var usuarioAtualizado = await _usuariosService.UpdateMyProfileAsync(dto);
 
                 return Ok(usuarioAtualizado);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+        }
+
+        // 8. POST: api/usuarios/me/excluir — a própria pessoa exclui a conta
+        // (irreversível). POST, e não DELETE, porque a senha vai no corpo, e
+        // intermediários podem descartar o corpo de um DELETE. Mesmo limite do
+        // login: aqui também se confere senha.
+        [Authorize(Policy = Policies.DeleteMeuPerfil)]
+        [EnableRateLimiting("login")]
+        [HttpPost("me/excluir")]
+        public async Task<IActionResult> ExcluirMinhaConta(
+            [FromBody] ExcluirMinhaContaRequestDto dto
+        )
+        {
+            try
+            {
+                await _usuariosService.ExcluirMinhaConta(dto);
+
+                AccountController.ApagarRefreshCookie(Response);
+                return NoContent();
             }
             catch (KeyNotFoundException ex)
             {

@@ -150,4 +150,47 @@ public class UsuarioLocalRepository : IUsuarioLocalRepository
             u.UsuarioId == usuarioId && u.LocalId == localId && u.EhAdministradorPai
         );
     }
+
+    // O UPDATE não muda nada: serve só para travar a linha do Local. Uma segunda
+    // transação espera aqui e, ao seguir, já enxerga o que a primeira gravou.
+    // Um Local por vez e sempre na mesma ordem, para duas transações não ficarem
+    // esperando uma pela outra.
+    public async Task TravarLocaisAdministrados(Guid usuarioId)
+    {
+        var locaisIds = await _context
+            .UsuariosLocal.Where(u =>
+                u.UsuarioId == usuarioId
+                && u.LocalId != null
+                && u.Ativo
+                && u.Perfil == Perfil.Administrador
+            )
+            .Select(u => u.LocalId!.Value)
+            .Distinct()
+            .ToListAsync();
+
+        foreach (var localId in locaisIds.Order())
+            await _context
+                .Locais.Where(l => l.Id == localId)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.Nome, l => l.Nome));
+    }
+
+    public async Task<List<string>> LocaisSemOutroAdministrador(Guid usuarioId)
+    {
+        var administradores = _context.UsuariosLocal.Where(u =>
+            u.Ativo && u.Perfil == Perfil.Administrador
+        );
+
+        return await _context
+            .Locais.Where(l =>
+                administradores.Any(u => u.LocalId == l.Id && u.UsuarioId == usuarioId)
+                && !administradores.Any(u =>
+                    u.LocalId == l.Id
+                    && u.UsuarioId != usuarioId
+                    && u.Usuario.ExcluidoEm == null
+                )
+            )
+            .OrderBy(l => l.Nome)
+            .Select(l => l.Nome)
+            .ToListAsync();
+    }
 }
