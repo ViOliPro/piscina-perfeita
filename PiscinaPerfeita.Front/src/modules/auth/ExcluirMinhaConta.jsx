@@ -2,13 +2,14 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { ROLES } from "../../config/index.js";
-import { Button, ErrorMessage, Modal } from "../../components/ui/index.jsx";
+import { Button, Modal } from "../../components/ui/index.jsx";
 import { excluirMinhaConta } from "../services/usuarioServiceAdditions";
 import {
   tokens,
   cardStyle,
   labelStyle,
   inputStyle,
+  errorTextStyle,
   helperTextStyle,
 } from "../styles/tokens";
 
@@ -115,8 +116,6 @@ export default function ExcluirMinhaConta({ possuiSenha }) {
 
       <Modal open={aberto} onClose={fechar} title="Excluir minha conta">
         <form onSubmit={handleSubmit}>
-          {erro && <ErrorMessage message={erro} />}
-
           <p style={{ ...textoStyle, color: tokens.color.error }}>
             <strong>Esta ação não tem volta.</strong> Nem o suporte consegue
             recuperar a conta.
@@ -167,7 +166,16 @@ export default function ExcluirMinhaConta({ possuiSenha }) {
               disabled={enviando}
               autoComplete={pedeSenha ? "current-password" : "off"}
               autoCapitalize={pedeSenha ? "none" : "characters"}
+              aria-invalid={!!erro}
+              aria-describedby={erro ? "erroExclusao" : undefined}
             />
+            {/* Junto do campo: no topo do modal, ficaria fora da tela no
+                celular. */}
+            {erro && (
+              <p id="erroExclusao" role="alert" style={errorTextStyle}>
+                {erro}
+              </p>
+            )}
             {pedeSenha && (
               <p style={{ ...helperTextStyle, margin: "6px 0 0" }}>
                 Não lembra a senha? Saia e use &quot;Esqueci minha senha&quot;
