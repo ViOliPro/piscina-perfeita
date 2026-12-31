@@ -4,7 +4,7 @@ import LegalLayout, { h2Style, pStyle, ulStyle } from "./LegalLayout.jsx";
 // sincronia ao revisar.
 export default function TermosDeUsoPage() {
   return (
-    <LegalLayout title="Termos de Uso" updatedAt="[preencher na publicação]">
+    <LegalLayout title="Termos de Uso" updatedAt="19/08/2026">
       <p style={pStyle}>
         Ao criar uma conta ou utilizar o <strong>Piscina Perfeita</strong>,
         você concorda com estes Termos de Uso e com a nossa{" "}

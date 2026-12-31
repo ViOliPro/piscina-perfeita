@@ -12,7 +12,7 @@ import LegalLayout, {
 // LegalConstants.VersaoTermosAtual (backend) e a data abaixo.
 export default function PoliticaDePrivacidadePage() {
   return (
-    <LegalLayout title="Política de Privacidade" updatedAt="[preencher na publicação]">
+    <LegalLayout title="Política de Privacidade" updatedAt="31/12/2026">
       <p style={pStyle}>
         O <strong>Piscina Perfeita</strong> é um sistema de gerenciamento
         para condomínios, com controle de estoque de produtos químicos e de

@@ -1,6 +1,6 @@
 # Política de Privacidade — Piscina Perfeita
 
-_Última atualização: [19/08/2026]_
+_Última atualização: [31/12/2026]_
 
 ---
 
