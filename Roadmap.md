@@ -128,6 +128,7 @@
 - [x] O responsável pela piscina é o usuário logado que a cadastrou; a edição mantém o responsável original.
 - [x] Usuário nunca é apagado do banco. O Administrador remove só o acesso ao próprio Local; o SuperAdmin desativa a conta, anonimizando nome, e-mail e CPF de forma irreversível. O histórico é mantido como "Usuário removido".
 - [x] A própria pessoa pode excluir a conta em "Meu perfil", com o mesmo efeito da desativação, confirmando com a senha atual ou, se entra só com o Google, digitando `EXCLUIR`. O SuperAdmin não pode, nem quem é o único Administrador ativo de algum Local, que precisa falar com o suporte.
+- [x] A conta de demonstração, de senha pública, não pode alterar o próprio perfil nem se excluir; só o SuperAdmin a edita ou desativa.
 - [x] O Administrador cadastra usuários só por convite; criar conta já com senha é exclusivo do SuperAdmin.
 - [x] E-mail e senha de uma conta só podem ser trocados pela própria pessoa ou pelo SuperAdmin. O Administrador edita apenas nome e papel.
 - [x] A conta de um SuperAdmin só pode ser alterada por um SuperAdmin.

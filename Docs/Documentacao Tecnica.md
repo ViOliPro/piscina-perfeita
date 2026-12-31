@@ -53,6 +53,7 @@ Todos os controllers têm `[Authorize]` no nível de classe. Exceções explíci
   - **Confirmação:** conta com senha gravada exige `senha` (a atual); conta sem senha, que entra só com o Google, exige `confirmacao` igual a `EXCLUIR`. Quem decide é a API, pela senha gravada; `possuiSenha`, em `GET /api/usuarios/me`, só diz à tela qual campo mostrar.
   - **Único Administrador:** a exclusão é recusada (400) se, em algum Local em que a pessoa é Administradora ativa, não houver outra conta não excluída com vínculo ativo de Administrador. A checagem roda na transação da exclusão, com os Locais travados, para dois Administradores não se excluírem ao mesmo tempo.
   - **Respostas:** 204 (e apaga o cookie de refresh); 400 para confirmação errada, SuperAdmin ou único Administrador; 429 acima do limite de tentativas. Senha errada não devolve 401, que o front trata como sessão expirada, e fica na auditoria como `Usuario.DeleteFailure`.
+- Conta de demonstração: a conta com o e-mail de `ContaDemonstracao:Email` (vazio = nenhuma) não altera o próprio perfil nem se exclui (403), porque a senha dela é pública; o SuperAdmin continua podendo editá-la ou desativá-la.
 - Piscinas, análises, estoques, aplicações e movimentações de uma conta desativada continuam no histórico. As FKs dessas tabelas para `Usuarios` são `RESTRICT`.
 - Conta desativada não entra, não renova sessão, não recebe vínculo e não aparece nas listagens de usuários. O e-mail fica livre para um novo cadastro.
 

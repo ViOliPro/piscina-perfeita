@@ -275,9 +275,34 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                     "Um SuperAdmin não pode excluir a própria conta. Peça a outro SuperAdmin."
                 );
 
+            GarantirNaoEhContaDemonstracao(usuario.Email);
+
             await ValidarConfirmacaoExclusao(id, usuario.SenhaHash, dto);
 
             await DesativarConta(id, pelaPropriaPessoa: true);
+        }
+
+        // A senha da conta de demonstração é pública (README): sem isto, qualquer
+        // visitante poderia excluí-la ou trocar o e-mail e ficar com ela. O e-mail
+        // vem sempre do banco; configuração vazia não protege nenhuma conta.
+        private bool EhContaDemonstracao(string? emailGravado)
+        {
+            var emailDemonstracao = _config["ContaDemonstracao:Email"];
+
+            return !string.IsNullOrWhiteSpace(emailDemonstracao)
+                && string.Equals(
+                    emailGravado?.Trim(),
+                    emailDemonstracao.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                );
+        }
+
+        private void GarantirNaoEhContaDemonstracao(string? emailGravado)
+        {
+            if (EhContaDemonstracao(emailGravado))
+                throw new PermissaoNegadaException(
+                    "Esta é a conta de demonstração: o perfil não pode ser alterado nem excluído."
+                );
         }
 
         // InvalidOperationException (400), e não 401: o front trata 401 como
@@ -544,6 +569,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 CreatedAt = usuarioDb.CreatedAt,
                 LocalId = usuarioDb.LocalId,
                 PossuiSenha = !string.IsNullOrWhiteSpace(comSenha?.SenhaHash),
+                ContaDemonstracao = EhContaDemonstracao(usuarioDb.Email),
             };
         }
 
@@ -561,6 +587,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             var usuarioDb = await _usuariosRepository.GetById(userId.Value);
             if (usuarioDb == null)
                 throw new KeyNotFoundException("Usuário não encontrado.");
+
+            GarantirNaoEhContaDemonstracao(usuarioDb.Email);
 
             if (!string.IsNullOrEmpty(dto.Email))
             {

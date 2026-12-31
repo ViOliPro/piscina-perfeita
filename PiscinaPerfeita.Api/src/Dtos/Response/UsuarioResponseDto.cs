@@ -31,6 +31,10 @@ namespace PiscinaPerfeita.Api.Dtos.Response
         // a conta. Nas demais respostas fica nulo e não é enviado.
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public bool? PossuiSenha { get; set; }
+
+        // Só em GET /usuarios/me: a tela deixa o perfil somente leitura.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? ContaDemonstracao { get; set; }
     }
 
     public class LoginUsuarioResponseDto

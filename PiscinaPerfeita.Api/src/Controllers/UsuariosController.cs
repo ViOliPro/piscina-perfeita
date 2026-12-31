@@ -235,6 +235,10 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 return BadRequest(new { message = ex.Message });
             }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return Unauthorized(new { message = ex.Message });
@@ -266,6 +270,10 @@ namespace PiscinaPerfeita.Api.Controllers
             catch (InvalidOperationException ex)
             {
                 return BadRequest(new { message = ex.Message });
+            }
+            catch (PermissaoNegadaException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {
