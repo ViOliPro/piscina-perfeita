@@ -11,18 +11,24 @@ using Xunit;
 namespace PiscinaPerfeita.Api.Tests.Extension;
 
 // Usa AddForwardedHeadersConfig e AddRateLimitConfig reais num servidor em memória.
-// Prova a nossa configuração, NÃO o comportamento do Render: que o proxy acrescenta o IP
-// do cliente ao fim de X-Forwarded-For continua sendo premissa, a confirmar em produção.
+// Prova a nossa configuração: a chave do limite é CF-Connecting-IP. NÃO prova que o header
+// chega à API em produção; isso se confirma nos AuditLogs após o deploy.
 // O pipeline é montado aqui; a ordem dos middlewares em Program.cs não é coberta.
 //
 // A janela de 1 minuto começa na primeira requisição de cada IP, não no minuto do relógio,
 // e cada teste sobe o próprio host. Por isso não há virada de janela no meio do teste.
 public class RateLimitConfigTests
 {
+    private const string Login = "/login";
+    private const string AuthSensitive = "/auth-sensitive";
     private const int LimiteLogin = 5;
     private const int LimiteAuthSensitive = 10;
     private const string IpCliente = "203.0.113.10";
     private const string OutroIpCliente = "203.0.113.20";
+
+    // IPs internos do proxy, como os 10.x que apareciam em produção.
+    private const string IpConexao = "10.0.0.1";
+    private const string OutroIpConexao = "10.0.0.2";
 
     private static async Task<IHost> CriarHost() =>
         await new HostBuilder()
@@ -39,92 +45,123 @@ public class RateLimitConfigTests
                     )
                     .Configure(app =>
                     {
-                        // Simula o proxy: todas as conexões chegam do mesmo IP.
-                        app.Use(
-                            (context, next) =>
-                            {
-                                context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.1");
-                                return next(context);
-                            }
-                        );
                         app.UseForwardedHeaders();
                         app.UseRouting();
                         app.UseRateLimiter();
                         app.UseEndpoints(endpoints =>
                         {
                             endpoints
-                                .MapPost("/login", () => Results.Ok())
+                                .MapPost(Login, () => Results.Ok())
                                 .RequireRateLimiting("login");
                             endpoints
-                                .MapPost("/auth-sensitive", () => Results.Ok())
+                                .MapPost(AuthSensitive, () => Results.Ok())
                                 .RequireRateLimiting("auth-sensitive");
                         });
                     })
             )
             .StartAsync();
 
-    private static async Task<HttpStatusCode> Enviar(
-        HttpClient client,
+    private static async Task<int> Enviar(
+        IHost host,
         string rota,
-        string forwardedFor
+        string? cfConnectingIp,
+        string? forwardedFor = null,
+        string conexao = IpConexao
     )
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, rota);
-        request.Headers.Add("X-Forwarded-For", forwardedFor);
-        using var response = await client.SendAsync(request);
-        return response.StatusCode;
+        var contexto = await host.GetTestServer()
+            .SendAsync(c =>
+            {
+                c.Request.Method = HttpMethods.Post;
+                c.Request.Path = rota;
+                c.Connection.RemoteIpAddress = IPAddress.Parse(conexao);
+                if (cfConnectingIp != null)
+                    c.Request.Headers["CF-Connecting-IP"] = cfConnectingIp;
+                if (forwardedFor != null)
+                    c.Request.Headers["X-Forwarded-For"] = forwardedFor;
+            });
+        return contexto.Response.StatusCode;
     }
 
     [Theory]
-    [InlineData("/login", LimiteLogin)]
-    [InlineData("/auth-sensitive", LimiteAuthSensitive)]
-    public async Task RateLimit_MesmoIpAcimaDoLimite_Retorna429(string rota, int limite)
+    [InlineData(Login, LimiteLogin)]
+    [InlineData(AuthSensitive, LimiteAuthSensitive)]
+    public async Task RateLimit_MesmoCfConnectingIpAcimaDoLimite_Retorna429(string rota, int limite)
     {
         using var host = await CriarHost();
-        using var client = host.GetTestClient();
 
+        // Conexões diferentes: o que se repete é só o IP do cliente.
         for (var i = 0; i < limite; i++)
-            Assert.Equal(HttpStatusCode.OK, await Enviar(client, rota, IpCliente));
+            Assert.Equal(200, await Enviar(host, rota, IpCliente, conexao: $"10.0.1.{i + 1}"));
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, await Enviar(client, rota, IpCliente));
+        Assert.Equal(429, await Enviar(host, rota, IpCliente, conexao: "10.0.1.200"));
     }
 
-    // O cliente controla o início do header; só o último valor pode definir a chave.
     [Theory]
-    [InlineData("/login", LimiteLogin)]
-    [InlineData("/auth-sensitive", LimiteAuthSensitive)]
-    public async Task RateLimit_ValorForjadoNoInicioDoHeader_NaoContornaOLimite(
+    [InlineData(Login, LimiteLogin)]
+    [InlineData(AuthSensitive, LimiteAuthSensitive)]
+    public async Task RateLimit_ForwardedForVariandoComMesmoCfConnectingIp_NaoContornaOLimite(
         string rota,
         int limite
     )
     {
         using var host = await CriarHost();
-        using var client = host.GetTestClient();
 
         for (var i = 0; i < limite; i++)
-            Assert.Equal(
-                HttpStatusCode.OK,
-                await Enviar(client, rota, $"198.51.100.{i + 1}, {IpCliente}")
-            );
+            Assert.Equal(200, await Enviar(host, rota, IpCliente, $"198.51.100.{i + 1}"));
 
+        Assert.Equal(429, await Enviar(host, rota, IpCliente, "198.51.100.200"));
+    }
+
+    // Defeito visto em produção: clientes atrás do mesmo proxy dividiam o mesmo limite.
+    [Theory]
+    [InlineData(Login, LimiteLogin)]
+    [InlineData(AuthSensitive, LimiteAuthSensitive)]
+    public async Task RateLimit_CfConnectingIpDiferenteNaMesmaConexao_TemLimiteSeparado(
+        string rota,
+        int limite
+    )
+    {
+        using var host = await CriarHost();
+
+        for (var i = 0; i < limite; i++)
+            await Enviar(host, rota, IpCliente);
+
+        Assert.Equal(429, await Enviar(host, rota, IpCliente));
+        Assert.Equal(200, await Enviar(host, rota, OutroIpCliente));
+    }
+
+    [Theory]
+    [InlineData(Login, LimiteLogin)]
+    [InlineData(AuthSensitive, LimiteAuthSensitive)]
+    public async Task RateLimit_SemCfConnectingIp_IgnoraForwardedForEUsaIpDaConexao(
+        string rota,
+        int limite
+    )
+    {
+        using var host = await CriarHost();
+
+        for (var i = 0; i < limite; i++)
+            Assert.Equal(200, await Enviar(host, rota, null, $"198.51.100.{i + 1}"));
+
+        Assert.Equal(429, await Enviar(host, rota, null, "198.51.100.200"));
         Assert.Equal(
-            HttpStatusCode.TooManyRequests,
-            await Enviar(client, rota, $"198.51.100.200, {IpCliente}")
+            200,
+            await Enviar(host, rota, null, "198.51.100.200", conexao: OutroIpConexao)
         );
     }
 
     [Theory]
-    [InlineData("/login", LimiteLogin)]
-    [InlineData("/auth-sensitive", LimiteAuthSensitive)]
-    public async Task RateLimit_UltimoIpDiferente_TemLimiteSeparado(string rota, int limite)
+    [InlineData(Login, LimiteLogin)]
+    [InlineData(AuthSensitive, LimiteAuthSensitive)]
+    public async Task RateLimit_CfConnectingIpIPv6_LimitaPorEndereco(string rota, int limite)
     {
         using var host = await CriarHost();
-        using var client = host.GetTestClient();
 
         for (var i = 0; i < limite; i++)
-            await Enviar(client, rota, IpCliente);
+            Assert.Equal(200, await Enviar(host, rota, "2001:db8::1"));
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, await Enviar(client, rota, IpCliente));
-        Assert.Equal(HttpStatusCode.OK, await Enviar(client, rota, OutroIpCliente));
+        Assert.Equal(429, await Enviar(host, rota, "2001:db8::1"));
+        Assert.Equal(200, await Enviar(host, rota, "2001:db8::2"));
     }
 }
