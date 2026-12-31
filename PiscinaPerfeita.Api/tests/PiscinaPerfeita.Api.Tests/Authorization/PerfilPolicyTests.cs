@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.Extensions.Options;
 using PiscinaPerfeita.Api.Authorization;
 using PiscinaPerfeita.Api.Controllers;
@@ -25,6 +26,10 @@ public class PerfilPolicyTests
         var policy = await CriarProvider().GetPolicyAsync(nomePolitica);
         var contexto = new AuthorizationHandlerContext(policy!.Requirements, usuario, null);
 
+        // A política também exige usuário autenticado (DenyAnonymousAuthorizationRequirement).
+        // Na API quem avalia esse requisito é o PassThroughAuthorizationHandler, registrado
+        // pelo AddAuthorization; sem ele, HasSucceeded seria sempre falso.
+        await new PassThroughAuthorizationHandler().HandleAsync(contexto);
         await new PerfilHandler().HandleAsync(contexto);
 
         return contexto;
