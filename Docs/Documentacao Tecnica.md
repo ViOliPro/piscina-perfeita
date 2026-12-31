@@ -34,7 +34,7 @@ Ver detalhes completos em [`DER.md`](./DER.md#isolamento-multi-tenant-localid). 
 Claims emitidos no login (`AccountService`): `NameIdentifier` (Id do usuário), `Email`, `Role`, `Name`, `local_id` (Local ativo na sessão) e `perfil` (Perfil nesse Local). Trocar de Local ativo (`POST /api/account/switchlocal`) reemite o token com `local_id`/`perfil` atualizados.
 
 ### 3.4. Autorização por endpoint
-Todos os controllers têm `[Authorize]` no nível de classe. Exceções explícitas: `POST /api/account/login` (`[AllowAnonymous]`). A exclusão de usuário (`DELETE /api/usuarios/{id}`) aceita Administrador e SuperAdmin, com efeitos diferentes (ver 4.1). A consulta de auditoria (`GET /api/audit-logs`) é restrita a Administrador e SuperAdmin, porque expõe IP, e-mail e navegador.
+Todos os controllers têm `[Authorize]` no nível de classe. Exceções explícitas: `POST /api/account/login` (`[AllowAnonymous]`). A exclusão de usuário (`DELETE /api/usuarios/{id}`) aceita Administrador e SuperAdmin, com efeitos diferentes (ver 4.1). A consulta de auditoria (`GET /api/audit-logs`) é restrita a Administrador e SuperAdmin, porque expõe IP e e-mail. O navegador é gravado, mas não sai na resposta.
 
 ## 4. Módulos e regras de negócio
 
