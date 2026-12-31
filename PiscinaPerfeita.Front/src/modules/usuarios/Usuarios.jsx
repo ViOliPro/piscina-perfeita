@@ -600,12 +600,17 @@ export default function Usuarios() {
     }
   }
 
-  async function handleDelete(id) {
-    if (!confirm("Excluir este usuário? Esta ação não pode ser desfeita."))
-      return;
+  // A mesma rota faz coisas diferentes conforme quem chama: o Administrador só
+  // tira o acesso ao Local atual; o SuperAdmin desativa a conta em definitivo.
+  async function handleDelete(usuario) {
+    const mensagem = logadoEhSuperAdmin
+      ? `Desativar a conta de ${usuario.nome}?\n\nA pessoa perde o acesso a todos os locais, e o nome, o e-mail e o CPF são apagados do cadastro. Os registros feitos por ela (piscinas, análises, estoque e movimentações) continuam no histórico como "Usuário removido".\n\nEsta ação não pode ser desfeita.`
+      : `Remover o acesso de ${usuario.nome} ao local atual?\n\nA conta da pessoa e o acesso dela a outros locais não mudam.`;
+    if (!confirm(mensagem)) return;
     try {
-      await usuarioService.excluir(id);
-      setUsuarios((prev) => prev.filter((u) => u.id !== id));
+      setError(null);
+      await usuarioService.excluir(usuario.id);
+      setUsuarios((prev) => prev.filter((u) => u.id !== usuario.id));
     } catch (err) {
       setError(err.message);
     }
@@ -679,10 +684,10 @@ export default function Usuarios() {
           <Button
             variant="danger"
             size="sm"
-            onClick={() => handleDelete(r.id)}
+            onClick={() => handleDelete(r)}
             permission={PERMISSIONS.USUARIOS.DELETE}
           >
-            Excluir
+            {logadoEhSuperAdmin ? "Desativar conta" : "Remover do local"}
           </Button>
         </div>
       ),
