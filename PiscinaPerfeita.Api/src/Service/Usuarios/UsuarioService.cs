@@ -165,13 +165,39 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
             await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
 
+            // A conta vale para todos os Locais: quem troca o e-mail ou a senha
+            // de outra pessoa consegue entrar como ela em Locais que não
+            // administra.
+            var podeTrocarCredenciais = _user.IsSuperAdmin() || id == _user.GetUserId();
+            if (!podeTrocarCredenciais)
+            {
+                if (!string.IsNullOrEmpty(dto.SenhaHash))
+                    throw new PermissaoNegadaException(
+                        "Você não pode trocar a senha de outra pessoa. Peça que ela use \"Esqueci minha senha\" na tela de login."
+                    );
+
+                // O front reenvia o e-mail atual ao editar o nome; só a mudança
+                // de fato é recusada.
+                if (
+                    !string.IsNullOrWhiteSpace(dto.Email)
+                    && !dto.Email.Trim()
+                        .Equals(usuario.Email?.Trim(), StringComparison.OrdinalIgnoreCase)
+                )
+                    throw new PermissaoNegadaException(
+                        "Você não pode trocar o e-mail de outra pessoa. Só ela mesma, em \"Meu perfil\", ou um SuperAdmin pode fazer isso."
+                    );
+            }
+
             var roleMudou = dto.Role.HasValue && dto.Role.Value != usuario.Role;
 
             var usuarioDb = new Usuario
             {
                 Id = id,
                 Nome = !string.IsNullOrEmpty(dto.Nome) ? dto.Nome : usuario.Nome,
-                Email = !string.IsNullOrEmpty(dto.Email) ? dto.Email : usuario.Email,
+                Email =
+                    podeTrocarCredenciais && !string.IsNullOrWhiteSpace(dto.Email)
+                        ? dto.Email
+                        : usuario.Email,
                 SenhaHash = !string.IsNullOrEmpty(dto.SenhaHash)
                     ? BCrypt.Net.BCrypt.HashPassword(dto.SenhaHash)
                     : getPassword?.SenhaHash,
