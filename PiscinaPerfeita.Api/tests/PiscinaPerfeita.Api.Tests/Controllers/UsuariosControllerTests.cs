@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using PiscinaPerfeita.Api.Controllers;
@@ -91,5 +92,22 @@ public class UsuariosControllerTests
             status,
             await _controller.Update(Guid.NewGuid(), new UsuarioRequestUpdateDto())
         );
+    }
+
+    // O front mostra a mensagem que vem em "message".
+    [Fact]
+    public async Task Update_PermissaoNegada_Retorna403ComMensagem()
+    {
+        const string mensagem = "Você não pode trocar a senha de outra pessoa.";
+        _service
+            .Setup(s => s.Update(It.IsAny<Guid>(), It.IsAny<UsuarioRequestUpdateDto>()))
+            .ThrowsAsync(new PermissaoNegadaException(mensagem));
+
+        var resultado = await _controller.Update(Guid.NewGuid(), new UsuarioRequestUpdateDto());
+
+        var objeto = Assert.IsType<ObjectResult>(resultado);
+        Assert.Equal(403, objeto.StatusCode);
+        var corpo = JsonSerializer.SerializeToElement(objeto.Value);
+        Assert.Equal(mensagem, corpo.GetProperty("message").GetString());
     }
 }
