@@ -25,6 +25,13 @@ namespace PiscinaPerfeita.Api.Service.Account.Google
             _config = config;
         }
 
+        // Recusado antes de tocar na conta: ela só entra com e-mail e senha.
+        private static AuthResult FalhaContaDemonstracao() =>
+            AuthResult.Falha(
+                AuthErro.AcessoNaoLiberado,
+                "A conta de demonstração não aceita login com o Google. Entre com e-mail e senha."
+            );
+
         public async Task<AuthResult> AutenticarAsync(string idToken)
         {
             var payload = await _googleTokenValidator.ValidarAsync(idToken);
@@ -32,6 +39,8 @@ namespace PiscinaPerfeita.Api.Service.Account.Google
                 return AuthResult.Falha(AuthErro.TokenInvalido, "Token do Google inválido.");
             if (!payload.EmailVerificado)
                 return AuthResult.Falha(AuthErro.TokenInvalido, "E-mail do Google não verificado.");
+            if (_config.EhContaDemonstracao(payload.Email))
+                return FalhaContaDemonstracao();
 
             var usuario = await _usuarioService.ObterOuVincularPorEmailGoogleAsync(payload.Email);
             if (usuario is not null)
@@ -71,6 +80,8 @@ namespace PiscinaPerfeita.Api.Service.Account.Google
                 return AuthResult.Falha(AuthErro.TokenInvalido, "Token do Google inválido.");
             if (!payload.EmailVerificado)
                 return AuthResult.Falha(AuthErro.TokenInvalido, "E-mail do Google não verificado.");
+            if (_config.EhContaDemonstracao(payload.Email))
+                return FalhaContaDemonstracao();
 
             if (!aceiteTermos)
                 return AuthResult.Falha(
