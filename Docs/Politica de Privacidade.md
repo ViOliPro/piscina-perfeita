@@ -48,7 +48,7 @@ O Piscina Perfeita é destinado a síndicos moradores e síndicos profissionais 
 
 ### 3.3 O que não coletamos
 
-Não utilizamos cookies ou ferramentas de rastreamento para estatística ou marketing no momento (ex.: Google Analytics, Meta Pixel, Hotjar). Veja a seção 8 e a [Política de Cookies](./Politica%20de%20Cookies.md) para mais detalhes, incluindo a possibilidade de uso futuro.
+Não utilizamos cookies ou ferramentas de rastreamento para estatística ou marketing no momento (ex.: Google Analytics, Meta Pixel, Hotjar). Veja a seção 9 e a [Política de Cookies](./Politica%20de%20Cookies.md) para mais detalhes, incluindo a possibilidade de uso futuro.
 
 ## 4. Base legal para o tratamento
 
