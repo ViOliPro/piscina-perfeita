@@ -107,4 +107,46 @@ public class UsuarioServiceConviteTests
             Times.Never
         );
     }
+
+    [Theory]
+    [InlineData(Perfil.Administrador, Perfil.Administrador)]
+    [InlineData(Perfil.Operador, Perfil.Operador)]
+    [InlineData(null, Perfil.Visualizador)]
+    public async Task CriarConvite_Administrador_RespeitaOPerfilPedido(
+        Perfil? perfil,
+        Perfil esperado
+    )
+    {
+        await _service.CriarConvite(
+            new ConviteRequestDto
+            {
+                Email = Email,
+                Role = Role.Usuario,
+                Perfil = perfil,
+            }
+        );
+
+        _usuarioRepository.Verify(
+            r => r.CriarConvite(It.Is<ConviteToken>(c => c.Perfil == esperado)),
+            Times.Once
+        );
+        _email.Verify(e => e.EnviarConviteAsync(Email, It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CriarConvite_AdministradorConvidaSuperAdmin_LancaInvalidOperationExceptionSemCriarConvite()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () =>
+                _service.CriarConvite(
+                    new ConviteRequestDto { Email = Email, Role = Role.SuperAdmin }
+                )
+        );
+
+        _usuarioRepository.Verify(r => r.CriarConvite(It.IsAny<ConviteToken>()), Times.Never);
+        _email.Verify(
+            e => e.EnviarConviteAsync(It.IsAny<string>(), It.IsAny<string>()),
+            Times.Never
+        );
+    }
 }

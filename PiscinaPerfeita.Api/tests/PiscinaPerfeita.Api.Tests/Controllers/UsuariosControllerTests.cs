@@ -110,4 +110,20 @@ public class UsuariosControllerTests
         var corpo = JsonSerializer.SerializeToElement(objeto.Value);
         Assert.Equal(mensagem, corpo.GetProperty("message").GetString());
     }
+
+    [Fact]
+    public async Task Create_PermissaoNegada_Retorna403ComMensagem()
+    {
+        const string mensagem = "Somente o SuperAdmin pode criar uma conta com senha.";
+        _service
+            .Setup(s => s.Create(It.IsAny<UsuarioRequestDto>()))
+            .ThrowsAsync(new PermissaoNegadaException(mensagem));
+
+        var resultado = await _controller.Create(new UsuarioRequestDto());
+
+        var objeto = Assert.IsType<ObjectResult>(resultado.Result);
+        Assert.Equal(403, objeto.StatusCode);
+        var corpo = JsonSerializer.SerializeToElement(objeto.Value);
+        Assert.Equal(mensagem, corpo.GetProperty("message").GetString());
+    }
 }

@@ -76,7 +76,11 @@ public sealed class UsuarioServiceUpdateTests : IDisposable
         contexto.SaveChanges();
     }
 
-    private Guid GravarUsuario(Guid localId, string? senhaHash = HashAtual)
+    private Guid GravarUsuario(
+        Guid localId,
+        string? senhaHash = HashAtual,
+        Role role = Role.Usuario
+    )
     {
         var id = Guid.NewGuid();
         Gravar(
@@ -87,7 +91,7 @@ public sealed class UsuarioServiceUpdateTests : IDisposable
                 Email = Email,
                 Cpf = Cpf,
                 SenhaHash = senhaHash,
-                Role = Role.Usuario,
+                Role = role,
                 SecurityStamp = Stamp,
                 TermosAceitosVersao = "1.0",
             },
@@ -126,13 +130,14 @@ public sealed class UsuarioServiceUpdateTests : IDisposable
         return contexto.Usuarios.AsNoTracking().Single(u => u.Id == id);
     }
 
-    private void VerificarNadaMudou(Guid id)
+    private void VerificarNadaMudou(Guid id, Role role = Role.Usuario)
     {
         var usuario = Ler(id);
         Assert.Equal("Nome atual", usuario.Nome);
         Assert.Equal(Email, usuario.Email);
         Assert.Equal(HashAtual, usuario.SenhaHash);
         Assert.Equal(Stamp, usuario.SecurityStamp);
+        Assert.Equal(role, usuario.Role);
     }
 
     // Meu perfil
@@ -395,5 +400,155 @@ public sealed class UsuarioServiceUpdateTests : IDisposable
         await _service.AceitarTermos(id);
 
         Assert.Equal("1.1", Ler(id).TermosAceitosVersao);
+    }
+
+    // Conta de SuperAdmin: o vínculo com o Local não dá ao Administrador poder sobre ela.
+
+    public static TheoryData<UsuarioRequestUpdateDto> EdicoesDeSuperAdmin() =>
+        new()
+        {
+            new UsuarioRequestUpdateDto { Nome = "Nome novo" },
+            new UsuarioRequestUpdateDto { Role = Role.Usuario },
+            new UsuarioRequestUpdateDto
+            {
+                Nome = "Nome novo",
+                Email = OutroEmail,
+                SenhaHash = SenhaNova,
+                Role = Role.Usuario,
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(EdicoesDeSuperAdmin), DisableDiscoveryEnumeration = true)]
+    public async Task Update_AdministradorSobreSuperAdminDoMesmoLocal_LancaPermissaoNegadaExceptionSemGravar(
+        UsuarioRequestUpdateDto dto
+    )
+    {
+        var id = GravarUsuario(_localAtivo, role: Role.SuperAdmin);
+        Logar(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<PermissaoNegadaException>(() => _service.Update(id, dto));
+
+        VerificarNadaMudou(id, Role.SuperAdmin);
+    }
+
+    // Vale para qualquer papel pedido: outra resposta confirmaria que a conta existe.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Role.Usuario)]
+    [InlineData(Role.SuperAdmin)]
+    public async Task Update_AdministradorSobreSuperAdminDeOutroLocal_LancaKeyNotFoundExceptionSemGravar(
+        Role? novoPapel
+    )
+    {
+        var id = GravarUsuario(_outroLocal, role: Role.SuperAdmin);
+        Logar(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () =>
+                _service.Update(
+                    id,
+                    new UsuarioRequestUpdateDto { Nome = "Nome novo", Role = novoPapel }
+                )
+        );
+
+        VerificarNadaMudou(id, Role.SuperAdmin);
+    }
+
+    [Fact]
+    public async Task Update_SuperAdminSobreOutroSuperAdmin_GravaNome()
+    {
+        var id = GravarUsuario(_outroLocal, role: Role.SuperAdmin);
+        Logar(Guid.NewGuid(), Role.SuperAdmin);
+
+        await _service.Update(id, new UsuarioRequestUpdateDto { Nome = "Nome novo" });
+
+        var gravado = Ler(id);
+        Assert.Equal("Nome novo", gravado.Nome);
+        Assert.Equal(Role.SuperAdmin, gravado.Role);
+        Assert.Equal(HashAtual, gravado.SenhaHash);
+    }
+
+    [Fact]
+    public async Task Update_AdministradorPromoveUsuarioASuperAdmin_LancaInvalidOperationExceptionSemGravar()
+    {
+        var id = GravarUsuario(_localAtivo);
+        Logar(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () =>
+                _service.Update(
+                    id,
+                    new UsuarioRequestUpdateDto { Nome = "Nome novo", Role = Role.SuperAdmin }
+                )
+        );
+
+        VerificarNadaMudou(id);
+    }
+
+    // Cadastro com senha: só o SuperAdmin. O Administrador usa o convite.
+
+    private static UsuarioRequestDto DadosCadastro(
+        string email = OutroEmail,
+        Guid? localId = null,
+        Perfil? perfil = null
+    ) =>
+        new()
+        {
+            Nome = "Pessoa Nova",
+            Email = email,
+            SenhaHash = SenhaNova,
+            Role = Role.Usuario,
+            LocalId = localId,
+            Perfil = perfil,
+        };
+
+    // Mesma resposta com e-mail livre ou já usado: não revela que a conta existe.
+    [Fact]
+    public async Task Create_Administrador_LancaPermissaoNegadaExceptionSemGravarNemRevelarConta()
+    {
+        GravarUsuario(_outroLocal);
+        Logar(Guid.NewGuid());
+
+        var livre = await Assert.ThrowsAsync<PermissaoNegadaException>(
+            () => _service.Create(DadosCadastro(OutroEmail, _localAtivo))
+        );
+        var jaUsado = await Assert.ThrowsAsync<PermissaoNegadaException>(
+            () => _service.Create(DadosCadastro(Email, _localAtivo))
+        );
+
+        Assert.Equal(livre.Message, jaUsado.Message);
+        using var contexto = _banco.NovoContexto();
+        Assert.Equal(1, contexto.Usuarios.Count());
+        Assert.Equal(1, contexto.UsuariosLocal.Count());
+    }
+
+    [Theory]
+    [InlineData(true, Perfil.Administrador, Perfil.Administrador, true)]
+    [InlineData(true, null, Perfil.Administrador, true)] // o perfil padrão é Administrador
+    [InlineData(true, Perfil.Operador, Perfil.Operador, false)]
+    [InlineData(false, Perfil.Administrador, Perfil.Administrador, false)]
+    public async Task Create_SuperAdmin_CriaContaEVinculo(
+        bool comLocal,
+        Perfil? perfil,
+        Perfil perfilEsperado,
+        bool administradorPai
+    )
+    {
+        // O Local ativo do SuperAdmin não é herdado: vale só o que vem no dto.
+        Logar(Guid.NewGuid(), Role.SuperAdmin);
+        Guid? localId = comLocal ? _outroLocal : null;
+
+        var resposta = await _service.Create(DadosCadastro(localId: localId, perfil: perfil));
+
+        using var contexto = _banco.NovoContexto();
+        var usuario = contexto.Usuarios.Single();
+        Assert.Equal(resposta.Id, usuario.Id);
+        Assert.Equal(OutroEmail, usuario.Email);
+        var vinculo = contexto.UsuariosLocal.Single();
+        Assert.Equal(usuario.Id, vinculo.UsuarioId);
+        Assert.Equal(localId, vinculo.LocalId);
+        Assert.Equal(perfilEsperado, vinculo.Perfil);
+        Assert.Equal(administradorPai, vinculo.EhAdministradorPai);
     }
 }
