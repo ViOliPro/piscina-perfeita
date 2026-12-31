@@ -7,9 +7,10 @@ description: Padrão de branches, commits e pull requests do repositório Piscin
 
 ## Regras
 
-- Não faça push direto em `main` para código de `PiscinaPerfeita.Api/` ou `PiscinaPerfeita.Front/`. Push em `main` dispara deploy no Render pelos workflows em `.github/workflows/`.
-- Mudanças só em `Claude/` ou `.claude/` não disparam deploy, mas só vão para `main` quando o usuário pedir.
-- Não faça merge nem abra PR sem pedido explícito. O PR é aberto pelo usuário.
+- Não faça push direto em `main` para código de `PiscinaPerfeita.Api/` ou `PiscinaPerfeita.Front/`. Push em `main` dispara deploy pelo Auto-Deploy do Render; os workflows em `.github/workflows/` só validam o build.
+- Mudanças só em `Claude/` ou `.claude/` também só vão para `main` quando o usuário pedir, e podem disparar deploy da API.
+- Não faça merge sem pedido explícito.
+- Abra um único PR para `main` ao final de cada etapa, depois de implementação, revisão e testes. Confira antes com `gh pr list` se a branch já tem PR. Subagentes não abrem PR.
 - Não commite `.env`, `appsettings.Development.json` com credenciais ou chaves JWT.
 
 ## Branches
@@ -35,4 +36,4 @@ description: Padrão de branches, commits e pull requests do repositório Piscin
 
 ## Entrega
 
-Informe o nome da branch, o hash do último commit, o resultado da validação e o link para abrir o PR: `https://github.com/ViOliPro/piscina-perfeita/pull/new/<branch>`. Não abra o PR.
+Informe o nome da branch, o hash do último commit, o resultado da validação e o link do PR aberto. O merge é do usuário.
