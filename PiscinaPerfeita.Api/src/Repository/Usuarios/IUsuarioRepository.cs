@@ -3,6 +3,7 @@ using PiscinaPerfeita.Api.Models;
 
 namespace PiscinaPerfeita.Api.Repository.Usuarios
 {
+    // Todas as buscas ignoram contas desativadas (Usuario.ExcluidoEm).
     public interface IUsuarioRepository
     {
         Task<List<UsuarioResponseDto>> Show();
@@ -26,6 +27,8 @@ namespace PiscinaPerfeita.Api.Repository.Usuarios
         Task Anonimizar(Guid id);
 
         Task InvalidarPasswordResetTokens(Guid usuarioId);
+
+        Task<bool> EstaExcluido(Guid id);
 
         Task<Usuario?> GetByEmail(string email);
 

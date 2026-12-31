@@ -91,6 +91,7 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 throw new InvalidOperationException("Este usuário já está cadastrado neste local");
 
             await GarantirVinculoPermitidoParaAdministrador(dto.UsuarioId, localId, vinculosExistentes);
+            await GarantirUsuarioNaoExcluido(dto.UsuarioId);
 
             var newUser = new UsuarioLocal
             {
@@ -141,6 +142,7 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                     localId,
                     await _usuariosLocalRepository.GetAllByUserId(dto.UsuarioId)
                 );
+            await GarantirUsuarioNaoExcluido(dto.UsuarioId);
 
             var perfilMudou = usuario.Perfil != dto.Perfil;
             var usuarioMudou = dto.UsuarioId != usuario.UsuarioId;
@@ -290,6 +292,14 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
                 throw new PermissaoNegadaException(
                     "Só é possível vincular diretamente um usuário que já faz parte de outro Local seu. Se a pessoa ainda não tem cadastro, envie um convite; se já tem, peça a um SuperAdmin para fazer o vínculo."
                 );
+        }
+
+        // Conta desativada não volta a ter acesso por um vínculo novo. Mesma
+        // resposta de usuário inexistente (404).
+        private async Task GarantirUsuarioNaoExcluido(Guid usuarioId)
+        {
+            if (await _usuarioRepository.EstaExcluido(usuarioId))
+                throw new KeyNotFoundException($"Usuário com id {usuarioId} não encontrado.");
         }
 
         private async Task GarantirSuperAdmin()
