@@ -42,6 +42,7 @@ Os testes automatizados cobrem só a API; o front não tem testes. Validar mudan
 - **Faixas ideais de análise:** fonte única em `Helpers/AnaliseFaixasIdeais.cs`, exposta por `GET /api/analises/qualidade-agua`.
 - **Transações:** use `IUnitOfWork.ExecuteAsync`. O banco tem `EnableRetryOnFailure`, então não abra transação manual fora dele.
 - **Auditoria:** ações relevantes passam por `IAuditService.WriteAsync` (tabela `AuditLogs`).
+- **Exclusão de usuário:** nunca apague `Usuario` fisicamente; o histórico aponta para ele. O Administrador remove o vínculo com o próprio Local; o SuperAdmin desativa a conta (`ExcluidoEm`) e anonimiza os dados pessoais. **Não crie filtro global em `Usuario`**: a navegação é obrigatória, e piscinas e histórico sumiriam. O filtro fica nas buscas de `UsuarioRepository`; query nova que busque usuário direto no contexto precisa checar `ExcluidoEm == null`.
 - **Migrations:** só via EF Core (`dotnet ef migrations add ...`). Nunca altere o banco manualmente. A API aplica migrations no startup.
 - **Erros:** controllers devolvem mensagens em português em `{ message = ... }`. Exceções não previstas caem no handler global (500 genérico).
 

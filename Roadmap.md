@@ -126,6 +126,8 @@
 **Regras de negócio:**
 
 - [x] O responsável pela piscina é o usuário logado que a cadastrou; a edição mantém o responsável original.
+- [x] Usuário nunca é apagado do banco. O Administrador remove só o acesso ao próprio Local; o SuperAdmin desativa a conta, anonimizando nome, e-mail e CPF de forma irreversível. O histórico é mantido como "Usuário removido".
+- [x] A consulta de auditoria é restrita a Administrador e SuperAdmin.
 
 ### Versão 1.5.0 — Conciliação e Inventários Periódicos
 

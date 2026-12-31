@@ -39,7 +39,7 @@ O serviço de usuários cuida de:
 
 - listagem e consulta de usuários;
 - criação e atualização de perfis;
-- exclusão de contas;
+- remoção do acesso a um Local e desativação de contas;
 - recuperação de senha;
 - convite para cadastro;
 - aceite de termos;
@@ -82,9 +82,15 @@ Atualiza dados do usuário com cuidado de segurança.
 
 #### Delete
 
-Exclui o usuário apenas após validar a pertença ao tenant atual.
+Nunca apaga o usuário fisicamente. O efeito depende de quem chama:
 
-- o administrador pai não pode ser removido ou alterado sem autorização do `SuperAdmin`.
+- **Administrador:** valida a pertença ao tenant atual, remove todos os vínculos do usuário com o Local ativo e rotaciona o `SecurityStamp`. A conta e os outros Locais não mudam;
+- **SuperAdmin:** em uma transação, anonimiza nome, e-mail, CPF e senha, preenche `ExcluidoEm`, remove os vínculos, revoga os refresh tokens e inutiliza os links de redefinição de senha. É irreversível;
+- o administrador pai só pode ser removido ou alterado pelo `SuperAdmin`;
+- o `SuperAdmin` não pode desativar a própria conta (400);
+- as duas ações são auditadas sem dados pessoais do usuário removido.
+
+As buscas de `UsuarioRepository` ignoram contas com `ExcluidoEm`. Negação de permissão devolve 403.
 
 #### Recuperação de senha e convite
 

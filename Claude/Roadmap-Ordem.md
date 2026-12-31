@@ -2,7 +2,9 @@
 
 Ordem pensada por dependência: primeiro o que é risco de segurança, depois a base de testes e as regras que o motor vai usar, e só então o motor e a IA. Cada etapa diz o que precisa estar pronto antes. Detalhes de cada achado estão em `Claude/Revisao.md`.
 
-## Etapa 0 — Correções de segurança (urgente)
+## Etapa 0 — Correções de segurança (concluída)
+
+**Concluída em 31/12/2026.** Os quatro itens estão em `main`, com testes. O rate limit foi confirmado em produção no mesmo dia: os logins após o deploy foram gravados na auditoria com o IP público do cliente, não mais com IP interno do Render. Os textos abaixo descrevem a situação antes da correção.
 
 Podem ser feitas em paralelo, cada uma pequena e independente.
 
