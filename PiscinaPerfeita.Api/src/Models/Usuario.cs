@@ -37,6 +37,13 @@ namespace PiscinaPerfeita.Api.Models
         public string? TermosAceitosVersao { get; set; }
         public DateTimeOffset? TermosAceitosEm { get; set; }
 
+        // Conta desativada: nome, e-mail e CPF são anonimizados, mas a linha
+        // fica, porque piscinas, análises, estoques, aplicações e movimentações
+        // apontam para ela. Não há filtro global por este campo: como a
+        // navegação para Usuario é obrigatória, o filtro esconderia esse
+        // histórico. Quem busca usuário precisa filtrar (ver UsuarioRepository).
+        public DateTimeOffset? ExcluidoEm { get; set; }
+
         [Column("CreatedAt")]
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public virtual ICollection<Piscina> Piscinas { get; set; } = [];
