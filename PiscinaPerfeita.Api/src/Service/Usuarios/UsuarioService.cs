@@ -7,9 +7,11 @@ using PiscinaPerfeita.Api.Helpers;
 using PiscinaPerfeita.Api.Helpers.Authenticated;
 using PiscinaPerfeita.Api.Helpers.Security;
 using PiscinaPerfeita.Api.Models;
+using PiscinaPerfeita.Api.Repository;
 using PiscinaPerfeita.Api.Repository.Locais;
 using PiscinaPerfeita.Api.Repository.Usuarios;
 using PiscinaPerfeita.Api.Repository.UsuariosLocal;
+using PiscinaPerfeita.Api.Service.Audit;
 using PiscinaPerfeita.Api.Service.Email;
 
 namespace PiscinaPerfeita.Api.Service.Usuarios
@@ -23,6 +25,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         private readonly IConfiguration _config;
         private readonly IEmailService _email;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IAuditService _audit;
 
         public UsuarioService(
             IUsuarioRepository usuariosRepository,
@@ -31,7 +35,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             ILocalRepository locaisRepository,
             IConfiguration config,
             IEmailService email,
-            IUnitOfWork unitOfWork
+            IUnitOfWork unitOfWork,
+            IRefreshTokenRepository refreshTokenRepository,
+            IAuditService audit
         )
         {
             _usuariosRepository =
@@ -45,6 +51,10 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             _config = config ?? throw new ArgumentNullException(nameof(config));
             _email = email ?? throw new ArgumentNullException(nameof(email));
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+            _refreshTokenRepository =
+                refreshTokenRepository
+                ?? throw new ArgumentNullException(nameof(refreshTokenRepository));
+            _audit = audit ?? throw new ArgumentNullException(nameof(audit));
         }
 
         public async Task<List<UsuarioResponseDto>> Show()
@@ -183,8 +193,17 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             };
         }
 
+        // Usuário nunca é apagado fisicamente. O Administrador só tira o acesso
+        // ao próprio Local; desativar a conta, que vale para todos os Locais, é
+        // exclusivo do SuperAdmin.
         public async Task Delete(Guid id)
         {
+            // Evita que o sistema fique sem nenhum SuperAdmin.
+            if (_user.IsSuperAdmin() && id == _user.GetUserId())
+                throw new InvalidOperationException(
+                    "Você não pode desativar a própria conta. Peça a outro SuperAdmin."
+                );
+
             var usuarioDb = await _usuariosRepository.GetById(id);
             if (usuarioDb == null)
             {
@@ -196,7 +215,55 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             // Administrador Pai vale sempre.
             await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: true);
 
-            await _usuariosRepository.Delete(id);
+            if (_user.IsSuperAdmin())
+                await DesativarConta(id);
+            else
+                await RemoverDoLocal(id, _user.GetLocalId());
+        }
+
+        private async Task RemoverDoLocal(Guid id, Guid localId)
+        {
+            await _unitOfWork.ExecuteAsync(async () =>
+            {
+                await _usuariosLocalRepository.DeleteByUsuarioELocal(id, localId);
+                // O perfil vem do JWT: sem a rotação, o token atual continuaria
+                // dando acesso a este Local por até 1h.
+                await _usuariosRepository.RotateSecurityStamp(id);
+            });
+
+            await _audit.WriteAsync(
+                new AuditEntry
+                {
+                    Action = AuditActions.UsuarioRemoveLocal,
+                    EntityType = "Usuario",
+                    EntityId = id,
+                    LocalId = localId,
+                    Summary = "Acesso do usuário ao Local removido",
+                }
+            );
+        }
+
+        private async Task DesativarConta(Guid id)
+        {
+            await _unitOfWork.ExecuteAsync(async () =>
+            {
+                await _usuariosRepository.Anonimizar(id);
+                await _usuariosLocalRepository.DeleteAllByUsuario(id);
+                await _refreshTokenRepository.RevokeAllByUsuario(id);
+                await _usuariosRepository.InvalidarPasswordResetTokens(id);
+            });
+
+            // Sem nome, e-mail ou CPF: a auditoria não pode guardar o que a
+            // desativação acabou de apagar.
+            await _audit.WriteAsync(
+                new AuditEntry
+                {
+                    Action = AuditActions.UsuarioDelete,
+                    EntityType = "Usuario",
+                    EntityId = id,
+                    Summary = "Conta de usuário desativada e anonimizada",
+                }
+            );
         }
 
         // Garante que o usuário-alvo (id) está vinculado, com vínculo ATIVO,
@@ -227,7 +294,18 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             if (vinculo == null)
                 throw new KeyNotFoundException($"Usuario com id {usuarioAlvoId} não encontrado");
 
-            if (protegerAdministradorPai && vinculo.EhAdministradorPai)
+            // Com vínculos duplicados, o encontrado acima pode não ser o do
+            // Administrador Pai; por isso conferimos todos.
+            if (
+                protegerAdministradorPai
+                && (
+                    vinculo.EhAdministradorPai
+                    || await _usuariosLocalRepository.EhAdministradorPaiNoLocal(
+                        usuarioAlvoId,
+                        localAtivo
+                    )
+                )
+            )
                 throw new UnauthorizedAccessException(
                     "Somente o SuperAdmin pode alterar ou remover o Administrador responsável por este Local."
                 );

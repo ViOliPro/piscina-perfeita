@@ -131,4 +131,23 @@ public class UsuarioLocalRepository : IUsuarioLocalRepository
         _context.Remove(user);
         await _context.SaveChangesAsync();
     }
+
+    public async Task DeleteByUsuarioELocal(Guid usuarioId, Guid localId)
+    {
+        await _context
+            .UsuariosLocal.Where(u => u.UsuarioId == usuarioId && u.LocalId == localId)
+            .ExecuteDeleteAsync();
+    }
+
+    public async Task DeleteAllByUsuario(Guid usuarioId)
+    {
+        await _context.UsuariosLocal.Where(u => u.UsuarioId == usuarioId).ExecuteDeleteAsync();
+    }
+
+    public async Task<bool> EhAdministradorPaiNoLocal(Guid usuarioId, Guid localId)
+    {
+        return await _context.UsuariosLocal.AnyAsync(u =>
+            u.UsuarioId == usuarioId && u.LocalId == localId && u.EhAdministradorPai
+        );
+    }
 }

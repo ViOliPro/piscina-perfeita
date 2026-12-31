@@ -21,7 +21,11 @@ namespace PiscinaPerfeita.Api.Repository.Usuarios
         Task UpdateUltimoLocal(Guid id, Guid localId);
         Task AceitarTermos(Guid id, string versao);
 
-        Task Delete(Guid id);
+        // Desativa a conta e apaga nome, e-mail, CPF e senha. Irreversível.
+        // Não existe exclusão física: o histórico aponta para o usuário.
+        Task Anonimizar(Guid id);
+
+        Task InvalidarPasswordResetTokens(Guid usuarioId);
 
         Task<Usuario?> GetByEmail(string email);
 

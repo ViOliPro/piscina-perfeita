@@ -152,12 +152,9 @@ namespace PiscinaPerfeita.Api.Controllers
             }
         }
 
-        // Restrito a Administrador (do próprio tenant) ou SuperAdmin. O
-        // UsuarioService.Delete agora valida que o usuário-alvo pertence ao
-        // mesmo Local do Administrador logado e bloqueia a exclusão do
-        // Administrador Pai (só o SuperAdmin pode removê-lo) — antes isso
-        // não existia e qualquer Administrador podia apagar usuários de
-        // QUALQUER Local (IDOR).
+        // Administrador: remove só o vínculo do usuário com o Local ativo dele,
+        // e nunca o do Administrador Pai. SuperAdmin: desativa a conta e
+        // anonimiza os dados pessoais (irreversível). Ver UsuarioService.Delete.
         [Authorize(Policy = Policies.GerenciarUsuario)]
         [HttpDelete("{id}")]
         public async Task<ActionResult> Delete(Guid id)
@@ -166,6 +163,10 @@ namespace PiscinaPerfeita.Api.Controllers
             {
                 await _usuariosService.Delete(id);
                 return NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (KeyNotFoundException ex)
             {
