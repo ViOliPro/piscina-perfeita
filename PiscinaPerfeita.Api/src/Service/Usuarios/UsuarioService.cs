@@ -275,14 +275,15 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                     "Um SuperAdmin não pode excluir a própria conta. Peça a outro SuperAdmin."
                 );
 
-            ValidarConfirmacaoExclusao(usuario.SenhaHash, dto);
+            await ValidarConfirmacaoExclusao(id, usuario.SenhaHash, dto);
 
             await DesativarConta(id, pelaPropriaPessoa: true);
         }
 
         // InvalidOperationException (400), e não 401: o front trata 401 como
         // sessão expirada.
-        private static void ValidarConfirmacaoExclusao(
+        private async Task ValidarConfirmacaoExclusao(
+            Guid id,
             string? senhaHash,
             ExcluirMinhaContaRequestDto dto
         )
@@ -302,7 +303,19 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 );
 
             if (!BCrypt.Net.BCrypt.Verify(dto.Senha, senhaHash))
+            {
+                await _audit.WriteAsync(
+                    new AuditEntry
+                    {
+                        Action = AuditActions.UsuarioDeleteFailure,
+                        EntityType = "Usuario",
+                        EntityId = id,
+                        Success = false,
+                        Summary = "Senha incorreta ao tentar excluir a própria conta",
+                    }
+                );
                 throw new InvalidOperationException("Senha incorreta.");
+            }
         }
 
         // Precisa rodar dentro da transação da exclusão: a trava impede que dois
@@ -350,19 +363,29 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
         private async Task DesativarConta(Guid id, bool pelaPropriaPessoa = false)
         {
-            await _unitOfWork.ExecuteAsync(async () =>
+            try
             {
-                if (pelaPropriaPessoa)
-                    await GarantirOutroAdministrador(id);
+                await _unitOfWork.ExecuteAsync(async () =>
+                {
+                    if (pelaPropriaPessoa)
+                        await GarantirOutroAdministrador(id);
 
-                // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
-                await _usuariosRepository.ApagarConvitesRecebidos(id);
-                await _usuariosRepository.InvalidarConvitesEmitidos(id);
-                await _usuariosRepository.Anonimizar(id);
-                await _usuariosLocalRepository.DeleteAllByUsuario(id);
-                await _refreshTokenRepository.RevokeAllByUsuario(id);
-                await _usuariosRepository.InvalidarPasswordResetTokens(id);
-            });
+                    // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
+                    await _usuariosRepository.ApagarConvitesRecebidos(id);
+                    await _usuariosRepository.InvalidarConvitesEmitidos(id);
+                    await _usuariosRepository.Anonimizar(id);
+                    await _usuariosLocalRepository.DeleteAllByUsuario(id);
+                    await _refreshTokenRepository.RevokeAllByUsuario(id);
+                    await _usuariosRepository.InvalidarPasswordResetTokens(id);
+                });
+            }
+            catch (KeyNotFoundException) when (pelaPropriaPessoa)
+            {
+                // Se a conexão cai logo após o commit, a transação é repetida e
+                // não acha mais a conta. A exclusão já valeu: é sucesso, não 404.
+                if (!await _usuariosRepository.EstaExcluido(id))
+                    throw;
+            }
 
             // Sem nome, e-mail ou CPF: a auditoria não pode guardar o que a
             // desativação acabou de apagar.
