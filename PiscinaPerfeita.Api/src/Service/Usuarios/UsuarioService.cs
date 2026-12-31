@@ -475,12 +475,18 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 usuarioDb.SecurityStamp = Guid.NewGuid().ToString(); // Atualiza o SecurityStamp para invalidar tokens antigos
             }
 
+            // O repositório grava SenhaHash sempre, e GetById não o carrega: sem
+            // buscar a senha atual, salvar o perfil a apagaria. Fica nula em
+            // conta que só entra com o Google.
+            var senhaAtual = await _usuariosRepository.GetPasswordById(userId.Value);
+
             // Atualizar os dados do usuário
             var newUsuario = new Usuario
             {
                 Nome = !string.IsNullOrEmpty(dto.Nome) ? dto.Nome : usuarioDb.Nome,
                 Email = !string.IsNullOrEmpty(dto.Email) ? dto.Email : usuarioDb.Email,
-                Cpf = !string.IsNullOrEmpty(dto.Cpf) ? dto.Cpf : usuarioDb.Cpf,
+                Cpf = usuarioDb.Cpf,
+                SenhaHash = senhaAtual?.SenhaHash,
                 Role = usuarioDb.Role, // O usuário não pode alterar sua própria role
                 SecurityStamp = usuarioDb.SecurityStamp, // Mantém o SecurityStamp atual, a menos que o e-mail seja alterado
             };
@@ -490,8 +496,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             return new UsuarioResponseDto
             {
                 Id = usuarioDb.Id,
-                Nome = usuarioDb.Nome,
-                Email = usuarioDb.Email ?? string.Empty,
+                Nome = newUsuario.Nome,
+                Email = newUsuario.Email ?? string.Empty,
                 Cpf = usuarioDb.Cpf ?? string.Empty,
                 LocalId = usuarioDb.LocalId,
             };

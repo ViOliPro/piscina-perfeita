@@ -42,6 +42,7 @@ Todos os controllers têm `[Authorize]` no nível de classe. Exceções explíci
 - Um `Local` agrupa Piscinas, Depósitos, Produtos e todo o restante dos dados operacionais.
 - Um `Usuario` se vincula a um ou mais Locais via `UsuarioLocal`, cada vínculo com seu próprio `Perfil` e status `Ativo`.
 - O responsável por uma `Piscina` (`UsuarioId`) é o usuário logado que a cadastrou. A edição mantém o responsável original, mesmo quando feita por outro usuário. A API não recebe esse campo na requisição.
+- `PUT /api/usuarios/me` altera só nome e e-mail. A senha é mantida, inclusive a ausência dela em conta que só entra com o Google.
 - Um `Usuario` nunca é apagado fisicamente. `DELETE /api/usuarios/{id}` depende de quem chama:
   - **Administrador:** remove todos os vínculos do usuário com o Local ativo e rotaciona o `security_stamp`. A conta e os outros Locais não mudam. O vínculo do Administrador Pai só o SuperAdmin remove.
   - **SuperAdmin:** desativa a conta de forma irreversível. O nome vira "Usuário removido"; e-mail, CPF e senha são apagados; `ExcluidoEm` é preenchido; vínculos, sessões, links de redefinição de senha e convites pendentes emitidos pela conta deixam de valer; os convites enviados ao e-mail dela são apagados. O SuperAdmin não pode desativar a própria conta.

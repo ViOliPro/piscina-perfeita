@@ -78,7 +78,9 @@ Atualiza dados do usuário com cuidado de segurança.
 
 - não permite que o usuário altere sua própria role;
 - preserva `SenhaHash` caso não tenha sido enviada;
-- reinvalida `SecurityStamp` quando o e-mail muda.
+- reinvalida `SecurityStamp` quando o e-mail muda em "Meu perfil".
+
+`UpdateMyProfileAsync` ("Meu perfil") altera só nome e e-mail: a senha e o CPF já gravados são mantidos, e a resposta traz os dados salvos.
 
 #### Delete
 
