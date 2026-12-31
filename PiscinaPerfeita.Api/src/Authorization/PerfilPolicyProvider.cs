@@ -34,6 +34,9 @@ namespace PiscinaPerfeita.Api.Authorization
             //POLICY USUARIOLOCAL
             [Policies.GerenciarUsuarioLocal] = [Perfil.Administrador],
 
+            //POLICY AUDITORIA
+            [Policies.VisualizarAuditoria] = [Perfil.Administrador],
+
             // POLICY MEU USUARIO (para o usuário atualizar seu próprio perfil)
             [Policies.VisualizarMeuPerfil] =
             [

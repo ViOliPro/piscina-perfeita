@@ -35,6 +35,9 @@
         // requisição autenticada que passasse por [Authorize(Policy = ...)].
         public const string GerenciarUsuarioLocal = "Perfil:GerenciarUsuarioLocal";
 
+        //POLICY AUDITORIA
+        public const string VisualizarAuditoria = "Perfil:VisualizarAuditoria";
+
         // POLICY MEU USUARIO (para o usuário atualizar seu próprio perfil)
         public const string VisualizarMeuPerfil = "Perfil:VisualizarMeuPerfil";
         public const string AtualizarMeuPerfil = "Perfil:AtualizarMeuPerfil";
