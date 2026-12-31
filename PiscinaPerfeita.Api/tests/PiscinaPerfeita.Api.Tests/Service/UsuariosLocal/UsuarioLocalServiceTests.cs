@@ -514,4 +514,57 @@ public class UsuarioLocalServiceTests
 
         VerificarNenhumaEscrita();
     }
+
+    // Conta desativada
+
+    [Fact]
+    public async Task Create_UsuarioDesativado_LancaKeyNotFoundExceptionSemGravar()
+    {
+        var localId = Guid.NewGuid();
+        var desativado = Guid.NewGuid();
+        LogarSuperAdmin();
+        DefinirVinculos(desativado);
+        DefinirLocalExistente(localId);
+        _usuarioRepository.Setup(r => r.EstaExcluido(desativado)).ReturnsAsync(true);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () =>
+                _service.Create(
+                    new UsuarioLocalRequestDto
+                    {
+                        UsuarioId = desativado,
+                        LocalId = localId,
+                        Perfil = Perfil.Operador,
+                    }
+                )
+        );
+
+        _usuarioLocalRepository.Verify(r => r.Create(It.IsAny<UsuarioLocal>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Update_TrocaParaUsuarioDesativado_LancaKeyNotFoundExceptionSemGravar()
+    {
+        var localId = Guid.NewGuid();
+        var desativado = Guid.NewGuid();
+        LogarSuperAdmin();
+        DefinirVinculos(desativado);
+        var vinculo = DefinirVinculoExistente(localId);
+        _usuarioRepository.Setup(r => r.EstaExcluido(desativado)).ReturnsAsync(true);
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () =>
+                _service.Update(
+                    vinculo.Id,
+                    new UsuarioLocalRequestDto
+                    {
+                        UsuarioId = desativado,
+                        LocalId = localId,
+                        Perfil = Perfil.Operador,
+                    }
+                )
+        );
+
+        VerificarNenhumaEscrita();
+    }
 }

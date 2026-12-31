@@ -127,7 +127,9 @@
 
 - [x] O responsável pela piscina é o usuário logado que a cadastrou; a edição mantém o responsável original.
 - [x] Usuário nunca é apagado do banco. O Administrador remove só o acesso ao próprio Local; o SuperAdmin desativa a conta, anonimizando nome, e-mail e CPF de forma irreversível. O histórico é mantido como "Usuário removido".
+- [x] O Administrador cadastra usuários só por convite; criar conta já com senha é exclusivo do SuperAdmin.
 - [x] E-mail e senha de uma conta só podem ser trocados pela própria pessoa ou pelo SuperAdmin. O Administrador edita apenas nome e papel.
+- [x] A conta de um SuperAdmin só pode ser alterada por um SuperAdmin.
 - [x] O CPF não é mais pedido em nenhum cadastro. Os já gravados ficam até a conta ser desativada.
 - [x] A consulta de auditoria é restrita a Administrador e SuperAdmin.
 

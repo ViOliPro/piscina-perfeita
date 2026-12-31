@@ -54,7 +54,8 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
           senha: "",
         }
       : {
-          modo: "completo", // "completo" | "convite"
+          // "completo" | "convite" — criar conta com senha é só do SuperAdmin.
+          modo: logadoEhSuperAdmin ? "completo" : "convite",
           nome: "",
           email: "",
           role: String(ROLES.USER),
@@ -101,7 +102,20 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
   return (
     <form onSubmit={handleSubmit}>
       <FormGrid>
-        {!isEdit && (
+        {!isEdit && !logadoEhSuperAdmin && (
+          <p
+            style={{
+              gridColumn: "1 / -1",
+              margin: 0,
+              fontSize: 13,
+              color: "#5a6b7a",
+            }}
+          >
+            Enviaremos um convite por e-mail. A pessoa define o próprio nome e
+            a senha pelo link.
+          </p>
+        )}
+        {!isEdit && logadoEhSuperAdmin && (
           <FormField label="Como cadastrar *" fullWidth>
             <select
               style={inputStyle}
@@ -571,6 +585,12 @@ export default function Usuarios() {
     setModal({ open: true, editing });
   }
 
+  // Limpa o erro do formulário: sem isso, ele reapareceria na página.
+  function fecharModal() {
+    setError(null);
+    setModal({ open: false, editing: null });
+  }
+
   async function handleSave(dto) {
     try {
       setSaving(true);
@@ -677,14 +697,17 @@ export default function Usuarios() {
           >
             Locais
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => abrirModal(r)}
-            permission={PERMISSIONS.USUARIOS.EDIT}
-          >
-            Editar
-          </Button>
+          {/* Espelha a API: a conta de um SuperAdmin, só outro SuperAdmin altera. */}
+          {(logadoEhSuperAdmin || r.role !== ROLES.ADMIN) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => abrirModal(r)}
+              permission={PERMISSIONS.USUARIOS.EDIT}
+            >
+              Editar
+            </Button>
+          )}
           <Button
             variant="danger"
             size="sm"
@@ -746,7 +769,7 @@ export default function Usuarios() {
 
         <Modal
           open={modal.open}
-          onClose={() => setModal({ open: false, editing: null })}
+          onClose={fecharModal}
           title={modal.editing ? "Editar usuário" : "Novo usuário"}
         >
           {/* Dentro do modal: na página, o erro ficaria atrás dele. */}
@@ -754,7 +777,7 @@ export default function Usuarios() {
           <UsuarioForm
             initial={modal.editing}
             onSubmit={handleSave}
-            onCancel={() => setModal({ open: false, editing: null })}
+            onCancel={fecharModal}
             loading={saving}
           />
         </Modal>

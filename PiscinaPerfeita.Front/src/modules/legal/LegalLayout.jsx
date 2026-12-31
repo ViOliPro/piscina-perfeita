@@ -49,6 +49,7 @@ export default function LegalLayout({ title, updatedAt, children }) {
 }
 
 export const h2Style = { fontSize: 16, margin: "24px 0 8px", color: tokens.color.text };
+export const h3Style = { fontSize: 14.5, margin: "16px 0 8px", color: tokens.color.text };
 export const pStyle = { margin: "0 0 12px" };
 export const ulStyle = { margin: "0 0 12px", paddingLeft: 20 };
 export const tableStyle = {
