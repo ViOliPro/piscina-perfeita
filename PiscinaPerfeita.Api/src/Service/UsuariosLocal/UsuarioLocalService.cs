@@ -288,7 +288,7 @@ namespace PiscinaPerfeita.Api.Service.UsuariosLocal
 
             if (!compartilhaLocalAdministrado)
                 throw new PermissaoNegadaException(
-                    "Só é possível vincular diretamente um usuário que já faz parte de outro Local seu. Para incluir um usuário novo, envie um convite."
+                    "Só é possível vincular diretamente um usuário que já faz parte de outro Local seu. Se a pessoa ainda não tem cadastro, envie um convite; se já tem, peça a um SuperAdmin para fazer o vínculo."
                 );
         }
 
