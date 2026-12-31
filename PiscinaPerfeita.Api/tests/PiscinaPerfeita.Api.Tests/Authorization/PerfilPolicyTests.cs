@@ -126,4 +126,19 @@ public class PerfilPolicyTests
 
         Assert.Equal(Policies.VisualizarAuditoria, atributo.Policy);
     }
+
+    // Excluir a própria conta não depende do perfil no Local.
+    [Theory]
+    [InlineData(Perfil.Administrador)]
+    [InlineData(Perfil.Operador)]
+    [InlineData(Perfil.Visualizador)]
+    public async Task DeleteMeuPerfil_QualquerPerfil_Autoriza(Perfil perfil)
+    {
+        var contexto = await AvaliarAsync(
+            Policies.DeleteMeuPerfil,
+            UsuarioComPerfil(perfil.ToString())
+        );
+
+        Assert.True(contexto.HasSucceeded);
+    }
 }

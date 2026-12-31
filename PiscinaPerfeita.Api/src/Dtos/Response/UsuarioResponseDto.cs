@@ -26,6 +26,15 @@ namespace PiscinaPerfeita.Api.Dtos.Response
         public Guid? UltimoLocalId { get; set; }
 
         public Perfil Perfil { get; set; }
+
+        // Só em GET /usuarios/me: diz à tela qual confirmação pedir para excluir
+        // a conta. Nas demais respostas fica nulo e não é enviado.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? PossuiSenha { get; set; }
+
+        // Só em GET /usuarios/me: a tela deixa o perfil somente leitura.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? ContaDemonstracao { get; set; }
     }
 
     public class LoginUsuarioResponseDto

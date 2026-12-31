@@ -11,6 +11,7 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         Task<UsuarioResponseDto> Create(UsuarioRequestDto dto);
         Task<UsuarioResponseDto> Update(Guid id, UsuarioRequestUpdateDto dto);
         Task Delete(Guid id);
+        Task ExcluirMinhaConta(ExcluirMinhaContaRequestDto dto);
         Task<UsuarioResponseDto?> GetMeuPerfil();
         Task<Usuario?> GetUsuarioByEmail(string email);
         Task<UsuarioResponseDto> UpdateMyProfileAsync(UsuarioRequestUpdateDto dto);

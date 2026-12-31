@@ -18,6 +18,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 {
     public class UsuarioService : IUsuarioService
     {
+        // Digitada por quem não tem senha gravada (entra só com o Google).
+        private const string ConfirmacaoExclusao = "EXCLUIR";
+
         private readonly IUsuarioRepository _usuariosRepository;
         private readonly IUsuarioLocalRepository _usuariosLocalRepository;
         private readonly ILocalRepository _locaisRepository;
@@ -256,6 +259,111 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 await RemoverDoLocal(id, _user.GetLocalId());
         }
 
+        // Exclusão pedida pela própria pessoa em "Meu perfil". O id vem do token,
+        // e não há checagem de Local ativo: a conta vale para todos os Locais.
+        public async Task ExcluirMinhaConta(ExcluirMinhaContaRequestDto dto)
+        {
+            var id = _user.GetUserId();
+
+            var usuario = await _usuariosRepository.GetPasswordById(id);
+            if (usuario == null)
+                throw new KeyNotFoundException("Usuário não encontrado.");
+
+            // Evita que o sistema fique sem nenhum SuperAdmin.
+            if (_user.IsSuperAdmin() || usuario.Role == Role.SuperAdmin)
+                throw new InvalidOperationException(
+                    "Um SuperAdmin não pode excluir a própria conta. Peça a outro SuperAdmin."
+                );
+
+            GarantirNaoEhContaDemonstracao(usuario.Email);
+
+            await ValidarConfirmacaoExclusao(id, usuario.SenhaHash, dto);
+
+            await DesativarConta(id, pelaPropriaPessoa: true);
+        }
+
+        // A senha da conta de demonstração é pública (README): sem isto, qualquer
+        // visitante poderia excluí-la ou trocar o e-mail e ficar com ela. O e-mail
+        // vem sempre do banco; configuração vazia não protege nenhuma conta.
+        private bool EhContaDemonstracao(string? emailGravado)
+        {
+            var emailDemonstracao = _config["ContaDemonstracao:Email"];
+
+            return !string.IsNullOrWhiteSpace(emailDemonstracao)
+                && string.Equals(
+                    emailGravado?.Trim(),
+                    emailDemonstracao.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                );
+        }
+
+        private void GarantirNaoEhContaDemonstracao(string? emailGravado)
+        {
+            if (EhContaDemonstracao(emailGravado))
+                throw new PermissaoNegadaException(
+                    "Esta é a conta de demonstração: o perfil não pode ser alterado nem excluído."
+                );
+        }
+
+        // InvalidOperationException (400), e não 401: o front trata 401 como
+        // sessão expirada.
+        private async Task ValidarConfirmacaoExclusao(
+            Guid id,
+            string? senhaHash,
+            ExcluirMinhaContaRequestDto dto
+        )
+        {
+            if (string.IsNullOrWhiteSpace(senhaHash))
+            {
+                if (dto.Confirmacao?.Trim() != ConfirmacaoExclusao)
+                    throw new InvalidOperationException(
+                        $"Digite {ConfirmacaoExclusao} para confirmar a exclusão da conta."
+                    );
+                return;
+            }
+
+            if (string.IsNullOrEmpty(dto.Senha))
+                throw new InvalidOperationException(
+                    "Informe sua senha atual para excluir a conta."
+                );
+
+            if (!BCrypt.Net.BCrypt.Verify(dto.Senha, senhaHash))
+            {
+                await _audit.WriteAsync(
+                    new AuditEntry
+                    {
+                        Action = AuditActions.UsuarioDeleteFailure,
+                        EntityType = "Usuario",
+                        EntityId = id,
+                        Success = false,
+                        Summary = "Senha incorreta ao tentar excluir a própria conta",
+                    }
+                );
+                throw new InvalidOperationException("Senha incorreta.");
+            }
+        }
+
+        // Precisa rodar dentro da transação da exclusão: a trava impede que dois
+        // Administradores do mesmo Local se excluam ao mesmo tempo, cada um
+        // contando com o outro.
+        private async Task GarantirOutroAdministrador(Guid id)
+        {
+            await _usuariosLocalRepository.TravarLocaisAdministrados(id);
+
+            var locais = await _usuariosLocalRepository.LocaisSemOutroAdministrador(id);
+            if (locais.Count == 0)
+                return;
+
+            var emailSuporte = _config["Contato:EmailSuporte"];
+            var contato = string.IsNullOrWhiteSpace(emailSuporte)
+                ? "fale com o suporte"
+                : $"fale com o suporte pelo e-mail {emailSuporte}";
+
+            throw new InvalidOperationException(
+                $"Você é a única pessoa com perfil Administrador em: {string.Join(", ", locais)}. Para excluir sua conta, {contato}."
+            );
+        }
+
         private async Task RemoverDoLocal(Guid id, Guid localId)
         {
             await _unitOfWork.ExecuteAsync(async () =>
@@ -278,18 +386,31 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             );
         }
 
-        private async Task DesativarConta(Guid id)
+        private async Task DesativarConta(Guid id, bool pelaPropriaPessoa = false)
         {
-            await _unitOfWork.ExecuteAsync(async () =>
+            try
             {
-                // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
-                await _usuariosRepository.ApagarConvitesRecebidos(id);
-                await _usuariosRepository.InvalidarConvitesEmitidos(id);
-                await _usuariosRepository.Anonimizar(id);
-                await _usuariosLocalRepository.DeleteAllByUsuario(id);
-                await _refreshTokenRepository.RevokeAllByUsuario(id);
-                await _usuariosRepository.InvalidarPasswordResetTokens(id);
-            });
+                await _unitOfWork.ExecuteAsync(async () =>
+                {
+                    if (pelaPropriaPessoa)
+                        await GarantirOutroAdministrador(id);
+
+                    // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
+                    await _usuariosRepository.ApagarConvitesRecebidos(id);
+                    await _usuariosRepository.InvalidarConvitesEmitidos(id);
+                    await _usuariosRepository.Anonimizar(id);
+                    await _usuariosLocalRepository.DeleteAllByUsuario(id);
+                    await _refreshTokenRepository.RevokeAllByUsuario(id);
+                    await _usuariosRepository.InvalidarPasswordResetTokens(id);
+                });
+            }
+            catch (KeyNotFoundException) when (pelaPropriaPessoa)
+            {
+                // Se a conexão cai logo após o commit, a transação é repetida e
+                // não acha mais a conta. A exclusão já valeu: é sucesso, não 404.
+                if (!await _usuariosRepository.EstaExcluido(id))
+                    throw;
+            }
 
             // Sem nome, e-mail ou CPF: a auditoria não pode guardar o que a
             // desativação acabou de apagar.
@@ -299,7 +420,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                     Action = AuditActions.UsuarioDelete,
                     EntityType = "Usuario",
                     EntityId = id,
-                    Summary = "Conta de usuário desativada e anonimizada",
+                    Summary = pelaPropriaPessoa
+                        ? "Conta excluída pela própria pessoa e anonimizada"
+                        : "Conta de usuário desativada e anonimizada",
                 }
             );
         }
@@ -433,6 +556,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             if (usuarioDb == null)
                 return null;
 
+            // GetById não carrega a senha.
+            var comSenha = await _usuariosRepository.GetPasswordById(userId.Value);
+
             return new UsuarioResponseDto
             {
                 Id = usuarioDb.Id,
@@ -442,6 +568,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 Role = usuarioDb.Role,
                 CreatedAt = usuarioDb.CreatedAt,
                 LocalId = usuarioDb.LocalId,
+                PossuiSenha = !string.IsNullOrWhiteSpace(comSenha?.SenhaHash),
+                ContaDemonstracao = EhContaDemonstracao(usuarioDb.Email),
             };
         }
 
@@ -459,6 +587,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             var usuarioDb = await _usuariosRepository.GetById(userId.Value);
             if (usuarioDb == null)
                 throw new KeyNotFoundException("Usuário não encontrado.");
+
+            GarantirNaoEhContaDemonstracao(usuarioDb.Email);
 
             if (!string.IsNullOrEmpty(dto.Email))
             {

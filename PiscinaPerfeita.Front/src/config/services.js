@@ -133,6 +133,7 @@ async function request(url, options = {}, _retry = true) {
   if (!res.ok) {
     const erro = await res.json().catch(() => ({ message: res.statusText }));
     const error = new Error(erro.message ?? `Erro ${res.status}`);
+    error.status = res.status;
     if (erro.erro) error.codigo = erro.erro;
     throw error;
   }
@@ -270,6 +271,7 @@ export const usuarioService = {
   atualizarMeuPerfil: (dto) =>
     put(API_ENDPOINTS.meuPerfil, dto).then(fromApiUsuario),
   alterarSenha: (dto) => put(API_ENDPOINTS.authPasswordSenhaAtualENova, dto),
+  excluirMinhaConta: (dto) => post(API_ENDPOINTS.excluirMinhaConta, dto),
   criarConvite: (dto) => post(API_ENDPOINTS.criarConvite, dto),
 };
 

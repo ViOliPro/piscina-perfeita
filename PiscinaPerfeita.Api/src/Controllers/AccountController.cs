@@ -32,6 +32,21 @@ namespace PiscinaPerfeita.Api.Controllers
                 }
             );
 
+        // Usado também por UsuariosController, ao excluir a própria conta. Repete
+        // os atributos da criação: o navegador ignora um Set-Cookie sem
+        // SameSite=None quando a API e o front estão em sites diferentes.
+        internal static void ApagarRefreshCookie(HttpResponse response) =>
+            response.Cookies.Delete(
+                RefreshCookieName,
+                new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.None,
+                    Path = "/api/account",
+                }
+            );
+
         private readonly IAccountService _accountService;
         private readonly IAuthenticatedUser _authenticatedUser;
         private readonly IUsuarioService _usuarioService;

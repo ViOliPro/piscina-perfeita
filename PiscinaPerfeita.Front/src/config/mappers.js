@@ -109,6 +109,10 @@ export function fromApiUsuario(raw) {
     ultimoLocalId: field(raw, "ultimoLocalId", "UltimoLocalId") ?? null,
     // Perfil (papel do usuário dentro do local: Administrador/Operador/Visualizador)
     perfil: field(raw, "perfil", "Perfil"),
+    // Só vem em GET /usuarios/me; false = conta que entra só com o Google.
+    possuiSenha: field(raw, "possuiSenha", "PossuiSenha"),
+    // Também só em GET /usuarios/me: true = perfil somente leitura.
+    contaDemonstracao: field(raw, "contaDemonstracao", "ContaDemonstracao"),
   };
 }
 

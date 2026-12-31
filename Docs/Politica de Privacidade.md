@@ -77,16 +77,16 @@ Podemos utilizar prestadores de serviço estritamente técnicos, necessários pa
 Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Quando a conta é excluída (seção 8), apagamos do cadastro o nome, o e-mail, a senha e o CPF, se houver, de forma irreversível. São mantidos:
 
 - **Registros operacionais** (piscinas, análises de água, estoque, aplicações e movimentações), que fazem parte do histórico do condomínio e passam a aparecer como "Usuário removido".
-- **Registros de auditoria** (seção 3.2), que podem conter o e-mail, o endereço IP e a identificação do navegador usados antes da exclusão.
+- **Registros de auditoria** (seção 3.2), que podem conter o e-mail, o endereço IP e a identificação do navegador usados até a exclusão, inclusive no próprio pedido feito dentro do sistema.
 
 Um Administrador pode remover o acesso de uma pessoa ao condomínio dele. Isso não exclui a conta.
 
 ## 8. Seus direitos como titular dos dados
 
-Você pode, mediante solicitação ao e-mail de contato:
+Você pode, dentro do sistema ou mediante solicitação ao e-mail de contato:
 
-- **Solicitar a exclusão da sua conta** e dos dados pessoais do cadastro (a seção 7 explica o que é mantido).
-- **Solicitar a correção/alteração de dados** incorretos ou desatualizados.
+- **Excluir a sua conta** e os dados pessoais do cadastro (a seção 7 explica o que é mantido). No sistema, use a opção "Excluir minha conta", em "Meu perfil". Se você for o único Administrador de um condomínio, se for o administrador geral do serviço ou se não tiver mais acesso a nenhum condomínio, a exclusão só é feita mediante solicitação por e-mail.
+- **Corrigir ou alterar dados** incorretos ou desatualizados.
 
 Esses dois direitos já contam com fluxo de atendimento no lançamento atual. Os demais direitos previstos na LGPD (art. 18) — como confirmação de tratamento, acesso aos dados, portabilidade e informação sobre compartilhamento — também podem ser exercidos mediante solicitação por e-mail, e serão atendidos manualmente até que existam telas de autoatendimento para isso.
 

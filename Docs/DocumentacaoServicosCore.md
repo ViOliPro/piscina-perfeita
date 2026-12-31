@@ -94,6 +94,8 @@ Nunca apaga o usuário fisicamente. O efeito depende de quem chama:
 - o `SuperAdmin` não pode desativar a própria conta (400);
 - as duas ações são auditadas sem dados pessoais do usuário removido.
 
+`ExcluirMinhaConta` ("Meu perfil") reaproveita a desativação do SuperAdmin para a própria pessoa. Exige a senha atual ou, em conta sem senha, a palavra `EXCLUIR`, e é recusada ao SuperAdmin e a quem é o único Administrador ativo de algum Local. A auditoria usa a mesma ação (`Usuario.Delete`), com um resumo próprio.
+
 As buscas de `UsuarioRepository` ignoram contas com `ExcluidoEm`. Negação de permissão devolve 403.
 
 #### Recuperação de senha e convite

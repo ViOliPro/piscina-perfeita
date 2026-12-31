@@ -19,6 +19,7 @@ export const API_ENDPOINTS = {
   completarConvite: `${API_BASE_URL}/account/completar-convite`,
   authPasswordSenhaAtualENova: `${API_BASE_URL}/usuarios/me/senha`,
   meuPerfil: `${API_BASE_URL}/usuarios/me`,
+  excluirMinhaConta: `${API_BASE_URL}/usuarios/me/excluir`,
   criarConvite: `${API_BASE_URL}/usuarios/convites`,
   refresh: `${API_BASE_URL}/account/refresh`,
   logout: `${API_BASE_URL}/account/logout`,
