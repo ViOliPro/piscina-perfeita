@@ -41,6 +41,9 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
   const { user: usuarioLogado } = useAuth();
   const logadoEhSuperAdmin =
     (usuarioLogado?.role ?? usuarioLogado?.Role) === ROLES.ADMIN;
+  // Espelha a regra da API: e-mail e senha de outra pessoa, só o SuperAdmin.
+  const credenciaisBloqueadas =
+    isEdit && !logadoEhSuperAdmin && usuarioLogado?.userId !== initial.id;
 
   const [form, setForm] = useState(
     initial
@@ -56,7 +59,6 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
           email: "",
           role: String(ROLES.USER),
           senha: "",
-          cpf: "",
           perfil: String(PERFIS.VISUALIZADOR),
           localId: "",
         },
@@ -87,10 +89,9 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
       role: parseInt(form.role),
     };
     if (form.senha) dto.senhaHash = form.senha; // backend deve fazer o hash
-    // Cpf, Perfil e LocalId só existem no fluxo de criação (UsuarioRequestDto);
+    // Perfil e LocalId só existem no fluxo de criação (UsuarioRequestDto);
     // a edição usa UsuarioRequestUpdateDto, que não os possui.
     if (!isEdit) {
-      dto.cpf = form.cpf;
       dto.perfil = parseInt(form.perfil);
       if (form.localId) dto.localId = form.localId;
     }
@@ -131,23 +132,20 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
             required
             type="email"
             placeholder="email@empresa.com.br"
+            disabled={credenciaisBloqueadas}
             style={inputStyle}
             value={form.email}
             onChange={set("email")}
           />
+          {credenciaisBloqueadas && (
+            <span style={{ fontSize: 12, color: "#5a6b7a" }}>
+              Só a própria pessoa ou um SuperAdmin pode trocar o e-mail e a
+              senha. Para uma nova senha, peça que ela use "Esqueci minha senha" na
+              tela de login.
+            </span>
+          )}
         </FormField>
-        {!isEdit && !ehConvite && (
-          <FormField label="CPF">
-            <input
-              type="text"
-              placeholder="000.000.000-00"
-              style={inputStyle}
-              value={form.cpf}
-              onChange={set("cpf")}
-            />
-          </FormField>
-        )}
-        {!ehConvite && (
+        {!ehConvite && !credenciaisBloqueadas && (
           <FormField
             label={
               isEdit ? "Nova senha (deixe em branco para manter)" : "Senha *"
@@ -568,9 +566,15 @@ export default function Usuarios() {
     load();
   }, []);
 
+  function abrirModal(editing) {
+    setError(null);
+    setModal({ open: true, editing });
+  }
+
   async function handleSave(dto) {
     try {
       setSaving(true);
+      setError(null);
       if (modal.editing) {
         const atualizado = await usuarioService.atualizar(
           modal.editing.id,
@@ -605,7 +609,7 @@ export default function Usuarios() {
   async function handleDelete(usuario) {
     const mensagem = logadoEhSuperAdmin
       ? `Desativar a conta de ${usuario.nome}?\n\nA pessoa perde o acesso a todos os locais, e o nome, o e-mail e o CPF são apagados do cadastro. Os registros feitos por ela (piscinas, análises, estoque e movimentações) continuam no histórico como "Usuário removido".\n\nEsta ação não pode ser desfeita.`
-      : `Remover o acesso de ${usuario.nome} ao local atual?\n\nA conta da pessoa e o acesso dela a outros locais não mudam.`;
+      : `Remover o acesso de ${usuario.nome} ao local atual?\n\nA conta da pessoa e o acesso dela a outros locais não mudam.\n\nSe este for o único local da pessoa, ela fica sem acesso ao sistema, e só um SuperAdmin pode vinculá-la de novo.`;
     if (!confirm(mensagem)) return;
     try {
       setError(null);
@@ -676,7 +680,7 @@ export default function Usuarios() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setModal({ open: true, editing: r })}
+            onClick={() => abrirModal(r)}
             permission={PERMISSIONS.USUARIOS.EDIT}
           >
             Editar
@@ -705,7 +709,7 @@ export default function Usuarios() {
           action={
             <Button
               variant="primary"
-              onClick={() => setModal({ open: true, editing: null })}
+              onClick={() => abrirModal(null)}
               permission={PERMISSIONS.USUARIOS.CREATE}
             >
               + Novo usuário
@@ -713,7 +717,7 @@ export default function Usuarios() {
           }
         />
 
-        {error && <ErrorMessage message={error} />}
+        {error && !modal.open && <ErrorMessage message={error} />}
 
         <Toolbar>
           <SearchInput
@@ -745,6 +749,8 @@ export default function Usuarios() {
           onClose={() => setModal({ open: false, editing: null })}
           title={modal.editing ? "Editar usuário" : "Novo usuário"}
         >
+          {/* Dentro do modal: na página, o erro ficaria atrás dele. */}
+          {error && <ErrorMessage message={error} />}
           <UsuarioForm
             initial={modal.editing}
             onSubmit={handleSave}

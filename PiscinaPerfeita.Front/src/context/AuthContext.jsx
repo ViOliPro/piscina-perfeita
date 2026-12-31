@@ -147,15 +147,14 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Completa o cadastro do convite ativo via Google (Cpf opcional).
+  // Completa o cadastro do convite ativo via Google.
   const completarConviteGoogle = useCallback(
-    async (idToken, cpf, aceiteTermos) => {
+    async (idToken, aceiteTermos) => {
       setLoading(true);
       setError(null);
       try {
         const res = await authService.completarConviteGoogle(
           idToken,
-          cpf,
           aceiteTermos,
         );
         setToken(res.accessToken);

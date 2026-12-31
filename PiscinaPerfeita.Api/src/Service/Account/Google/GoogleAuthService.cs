@@ -64,11 +64,7 @@ namespace PiscinaPerfeita.Api.Service.Account.Google
             );
         }
 
-        public async Task<AuthResult> CompletarCadastroAsync(
-            string idToken,
-            string? cpf,
-            bool aceiteTermos
-        )
+        public async Task<AuthResult> CompletarCadastroAsync(string idToken, bool aceiteTermos)
         {
             var payload = await _googleTokenValidator.ValidarAsync(idToken);
             if (payload is null)
@@ -85,7 +81,6 @@ namespace PiscinaPerfeita.Api.Service.Account.Google
             var usuario = await _usuarioService.CompletarConviteGoogleAsync(
                 payload.Email,
                 payload.Nome,
-                cpf,
                 aceiteTermos
             );
             if (usuario is null)

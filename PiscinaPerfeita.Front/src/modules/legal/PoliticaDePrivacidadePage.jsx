@@ -68,11 +68,29 @@ export default function PoliticaDePrivacidadePage() {
         </tbody>
       </table>
       <p style={pStyle}>
+        <strong>Login com Google (opcional):</strong> quando você entra com o
+        Google, lemos o seu nome, o seu e-mail e a informação de que esse
+        e-mail foi verificado. Se for o seu primeiro acesso, o nome e o e-mail
+        são guardados no cadastro. Também guardamos a indicação de que a conta
+        usa o login com Google. Não recebemos a sua senha do Google.
+      </p>
+      <p style={pStyle}>
+        <strong>Convites:</strong> o e-mail da pessoa convidada é guardado no
+        registro do convite e usado para enviar o link de cadastro. Esse
+        registro continua guardado depois que o convite é usado ou expira, e é
+        apagado quando a conta desse e-mail é excluída.
+      </p>
+      <p style={pStyle}>
+        <strong>CPF:</strong> não pedimos o seu CPF. Contas antigas podem ter
+        um CPF informado antes, que continua guardado até a exclusão da conta.
+      </p>
+      <p style={pStyle}>
         <strong>Registros de auditoria:</strong> guardamos registros das
-        tentativas de login, com ou sem sucesso, e de ações relevantes feitas
-        no sistema. Eles podem conter data e hora, a ação realizada, o
-        usuário, o e-mail usado no login, o endereço IP e a identificação do
-        navegador. Dentro do sistema, só o Administrador do condomínio, para
+        tentativas de login com e-mail e senha, com ou sem sucesso, e de ações
+        relevantes feitas no sistema. Eles podem conter data e hora, a ação
+        realizada, o usuário, o e-mail, o endereço IP e a identificação do
+        navegador. O login com Google não gera registro de tentativa de login.
+        Dentro do sistema, só o Administrador do condomínio, para
         os registros do próprio condomínio, e o administrador geral do serviço
         podem consultá-los.
       </p>
@@ -118,8 +136,8 @@ export default function PoliticaDePrivacidadePage() {
 
       <h2 style={h2Style}>O que acontece quando a conta é excluída</h2>
       <p style={pStyle}>
-        Apagamos do cadastro o nome, o e-mail, o CPF e a senha, de forma
-        irreversível. São mantidos:
+        Apagamos do cadastro o nome, o e-mail, a senha e o CPF, se houver, de
+        forma irreversível. São mantidos:
       </p>
       <ul style={ulStyle}>
         <li>

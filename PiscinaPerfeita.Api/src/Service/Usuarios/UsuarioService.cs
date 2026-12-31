@@ -165,13 +165,39 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
 
             await GarantirUsuarioNoTenantAtual(id, protegerAdministradorPai: dto.Role.HasValue);
 
+            // A conta vale para todos os Locais: quem troca o e-mail ou a senha
+            // de outra pessoa consegue entrar como ela em Locais que não
+            // administra.
+            var podeTrocarCredenciais = _user.IsSuperAdmin() || id == _user.GetUserId();
+            if (!podeTrocarCredenciais)
+            {
+                if (!string.IsNullOrEmpty(dto.SenhaHash))
+                    throw new PermissaoNegadaException(
+                        "Você não pode trocar a senha de outra pessoa. Peça que ela use \"Esqueci minha senha\" na tela de login."
+                    );
+
+                // O front reenvia o e-mail atual ao editar o nome; só a mudança
+                // de fato é recusada.
+                if (
+                    !string.IsNullOrWhiteSpace(dto.Email)
+                    && !dto.Email.Trim()
+                        .Equals(usuario.Email?.Trim(), StringComparison.OrdinalIgnoreCase)
+                )
+                    throw new PermissaoNegadaException(
+                        "Você não pode trocar o e-mail de outra pessoa. Só ela mesma, em \"Meu perfil\", ou um SuperAdmin pode fazer isso."
+                    );
+            }
+
             var roleMudou = dto.Role.HasValue && dto.Role.Value != usuario.Role;
 
             var usuarioDb = new Usuario
             {
                 Id = id,
                 Nome = !string.IsNullOrEmpty(dto.Nome) ? dto.Nome : usuario.Nome,
-                Email = !string.IsNullOrEmpty(dto.Email) ? dto.Email : usuario.Email,
+                Email =
+                    podeTrocarCredenciais && !string.IsNullOrWhiteSpace(dto.Email)
+                        ? dto.Email
+                        : usuario.Email,
                 SenhaHash = !string.IsNullOrEmpty(dto.SenhaHash)
                     ? BCrypt.Net.BCrypt.HashPassword(dto.SenhaHash)
                     : getPassword?.SenhaHash,
@@ -247,6 +273,9 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         {
             await _unitOfWork.ExecuteAsync(async () =>
             {
+                // Antes de Anonimizar, que apaga o e-mail usado nesta busca.
+                await _usuariosRepository.ApagarConvitesRecebidos(id);
+                await _usuariosRepository.InvalidarConvitesEmitidos(id);
                 await _usuariosRepository.Anonimizar(id);
                 await _usuariosLocalRepository.DeleteAllByUsuario(id);
                 await _refreshTokenRepository.RevokeAllByUsuario(id);
@@ -336,7 +365,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = dto.Nome,
                 Email = dto.Email,
-                Cpf = dto.Cpf,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(dto.SenhaHash),
                 Role = dto.Role,
             };
@@ -472,12 +500,18 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
                 usuarioDb.SecurityStamp = Guid.NewGuid().ToString(); // Atualiza o SecurityStamp para invalidar tokens antigos
             }
 
+            // O repositório grava SenhaHash sempre, e GetById não o carrega: sem
+            // buscar a senha atual, salvar o perfil a apagaria. Fica nula em
+            // conta que só entra com o Google.
+            var senhaAtual = await _usuariosRepository.GetPasswordById(userId.Value);
+
             // Atualizar os dados do usuário
             var newUsuario = new Usuario
             {
                 Nome = !string.IsNullOrEmpty(dto.Nome) ? dto.Nome : usuarioDb.Nome,
                 Email = !string.IsNullOrEmpty(dto.Email) ? dto.Email : usuarioDb.Email,
-                Cpf = !string.IsNullOrEmpty(dto.Cpf) ? dto.Cpf : usuarioDb.Cpf,
+                Cpf = usuarioDb.Cpf,
+                SenhaHash = senhaAtual?.SenhaHash,
                 Role = usuarioDb.Role, // O usuário não pode alterar sua própria role
                 SecurityStamp = usuarioDb.SecurityStamp, // Mantém o SecurityStamp atual, a menos que o e-mail seja alterado
             };
@@ -487,8 +521,8 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             return new UsuarioResponseDto
             {
                 Id = usuarioDb.Id,
-                Nome = usuarioDb.Nome,
-                Email = usuarioDb.Email ?? string.Empty,
+                Nome = newUsuario.Nome,
+                Email = newUsuario.Email ?? string.Empty,
                 Cpf = usuarioDb.Cpf ?? string.Empty,
                 LocalId = usuarioDb.LocalId,
             };
@@ -683,7 +717,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = dto.Nome,
                 Email = convite.Email,
-                Cpf = dto.Cpf,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(dto.Senha),
                 Role = convite.Role,
                 TermosAceitosVersao = LegalConstants.VersaoTermosAtual,
@@ -768,7 +801,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         public async Task<Usuario?> CompletarConviteGoogleAsync(
             string email,
             string nome,
-            string? cpf,
             bool aceiteTermos
         )
         {
@@ -798,7 +830,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = nome,
                 Email = email,
-                Cpf = cpf,
                 SenhaHash = null,
                 LoginGoogle = true,
                 Role = convite.Role,

@@ -13,8 +13,6 @@ namespace PiscinaPerfeita.Api.Dtos.Request
         [EmailAddress(ErrorMessage = "O campo Email deve ser um endereço de e-mail válido.")]
         public string Email { get; set; } = string.Empty;
 
-        public string Cpf { get; set; } = string.Empty;
-
         [MinLength(8, ErrorMessage = "O campo Senha deve ter pelo menos 8 caracteres.")]
         [DataType(DataType.Password)]
         [DisplayName("Password")]
@@ -32,8 +30,6 @@ namespace PiscinaPerfeita.Api.Dtos.Request
 
         [EmailAddress(ErrorMessage = "O campo Email deve ser um endereço de e-mail válido.")]
         public string? Email { get; set; } = string.Empty;
-
-        public string Cpf { get; set; } = string.Empty;
 
         [MaxLength(30, ErrorMessage = "O campo Senha nao pode ultrapassar 30 caracteres.")]
         [DataType(DataType.Password)]

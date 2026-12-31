@@ -30,6 +30,12 @@ O Piscina Perfeita é destinado a síndicos moradores e síndicos profissionais 
 | Perfil de acesso (Administrador, Operador, Visualizador) | Controle de permissões dentro do Local                           |
 | Vínculo com o Local/condomínio                           | Isolamento de dados entre clientes (multi-tenant)                |
 
+**Login com Google (opcional):** quando você entra com o Google, lemos o seu nome, o seu e-mail e a informação de que esse e-mail foi verificado. Se for o seu primeiro acesso, o nome e o e-mail são guardados no cadastro. Também guardamos a indicação de que a conta usa o login com Google. Não recebemos a sua senha do Google.
+
+**Convites:** o e-mail da pessoa convidada é guardado no registro do convite e usado para enviar o link de cadastro. Esse registro continua guardado depois que o convite é usado ou expira, e é apagado quando a conta desse e-mail é excluída.
+
+**CPF:** não pedimos o seu CPF. Contas antigas podem ter um CPF informado antes, que continua guardado até a exclusão da conta.
+
 ### 3.2 Dados gerados pelo uso do sistema
 
 | Dado                                                                        | Finalidade                                       |
@@ -38,7 +44,7 @@ O Piscina Perfeita é destinado a síndicos moradores e síndicos profissionais 
 | Movimentações de estoque (entradas, saídas, aplicações, descartes, ajustes) | Controle de inventário e rastreabilidade         |
 | Registros de auditoria (ver abaixo)                                         | Segurança e rastreabilidade das ações no sistema |
 
-**Registros de auditoria:** guardamos registros das tentativas de login, com ou sem sucesso, e de ações relevantes feitas no sistema. Eles podem conter data e hora, a ação realizada, o usuário, o e-mail usado no login, o endereço IP e a identificação do navegador. Dentro do sistema, só o Administrador do Local, para os registros do próprio Local, e o administrador geral do serviço podem consultá-los.
+**Registros de auditoria:** guardamos registros das tentativas de login com e-mail e senha, com ou sem sucesso, e de ações relevantes feitas no sistema. Eles podem conter data e hora, a ação realizada, o usuário, o e-mail, o endereço IP e a identificação do navegador. O login com Google não gera registro de tentativa de login. Dentro do sistema, só o Administrador do Local, para os registros do próprio Local, e o administrador geral do serviço podem consultá-los.
 
 ### 3.3 O que não coletamos
 
@@ -68,7 +74,7 @@ Podemos utilizar prestadores de serviço estritamente técnicos, necessários pa
 
 ## 7. Por quanto tempo guardamos seus dados
 
-Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Quando a conta é excluída (seção 8), apagamos do cadastro o nome, o e-mail, o CPF e a senha, de forma irreversível. São mantidos:
+Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Quando a conta é excluída (seção 8), apagamos do cadastro o nome, o e-mail, a senha e o CPF, se houver, de forma irreversível. São mantidos:
 
 - **Registros operacionais** (piscinas, análises de água, estoque, aplicações e movimentações), que fazem parte do histórico do condomínio e passam a aparecer como "Usuário removido".
 - **Registros de auditoria** (seção 3.2), que podem conter o e-mail, o endereço IP e a identificação do navegador usados antes da exclusão.

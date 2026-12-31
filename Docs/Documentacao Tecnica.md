@@ -34,7 +34,7 @@ Ver detalhes completos em [`DER.md`](./DER.md#isolamento-multi-tenant-localid). 
 Claims emitidos no login (`AccountService`): `NameIdentifier` (Id do usuário), `Email`, `Role`, `Name`, `local_id` (Local ativo na sessão) e `perfil` (Perfil nesse Local). Trocar de Local ativo (`POST /api/account/switchlocal`) reemite o token com `local_id`/`perfil` atualizados.
 
 ### 3.4. Autorização por endpoint
-Todos os controllers têm `[Authorize]` no nível de classe. Exceções explícitas: `POST /api/account/login` (`[AllowAnonymous]`). A exclusão de usuário (`DELETE /api/usuarios/{id}`) aceita Administrador e SuperAdmin, com efeitos diferentes (ver 4.1). A consulta de auditoria (`GET /api/audit-logs`) é restrita a Administrador e SuperAdmin, porque expõe IP, e-mail e navegador.
+Todos os controllers têm `[Authorize]` no nível de classe. Exceções explícitas: `POST /api/account/login` (`[AllowAnonymous]`). A exclusão de usuário (`DELETE /api/usuarios/{id}`) aceita Administrador e SuperAdmin, com efeitos diferentes (ver 4.1). A consulta de auditoria (`GET /api/audit-logs`) é restrita a Administrador e SuperAdmin, porque expõe IP e e-mail. O navegador é gravado, mas não sai na resposta.
 
 ## 4. Módulos e regras de negócio
 
@@ -42,9 +42,12 @@ Todos os controllers têm `[Authorize]` no nível de classe. Exceções explíci
 - Um `Local` agrupa Piscinas, Depósitos, Produtos e todo o restante dos dados operacionais.
 - Um `Usuario` se vincula a um ou mais Locais via `UsuarioLocal`, cada vínculo com seu próprio `Perfil` e status `Ativo`.
 - O responsável por uma `Piscina` (`UsuarioId`) é o usuário logado que a cadastrou. A edição mantém o responsável original, mesmo quando feita por outro usuário. A API não recebe esse campo na requisição.
+- `PUT /api/usuarios/{id}`: o Administrador edita o nome e o papel de usuários do próprio Local, mas não o e-mail nem a senha de outra pessoa (403). Só o SuperAdmin ou a própria pessoa troca esses dados, porque a conta vale para todos os Locais.
+- `PUT /api/usuarios/me` altera só nome e e-mail. A senha é mantida, inclusive a ausência dela em conta que só entra com o Google.
+- O CPF não é pedido em nenhum cadastro, e a API ignora o campo se ele vier na requisição. A coluna `Cpf` guarda só o que contas antigas informaram, até a conta ser desativada.
 - Um `Usuario` nunca é apagado fisicamente. `DELETE /api/usuarios/{id}` depende de quem chama:
   - **Administrador:** remove todos os vínculos do usuário com o Local ativo e rotaciona o `security_stamp`. A conta e os outros Locais não mudam. O vínculo do Administrador Pai só o SuperAdmin remove.
-  - **SuperAdmin:** desativa a conta de forma irreversível. O nome vira "Usuário removido"; e-mail, CPF e senha são apagados; `ExcluidoEm` é preenchido; vínculos, sessões e links de redefinição de senha deixam de valer. O SuperAdmin não pode desativar a própria conta.
+  - **SuperAdmin:** desativa a conta de forma irreversível. O nome vira "Usuário removido"; e-mail, CPF e senha são apagados; `ExcluidoEm` é preenchido; vínculos, sessões, links de redefinição de senha e convites pendentes emitidos pela conta deixam de valer; os convites enviados ao e-mail dela são apagados. O SuperAdmin não pode desativar a própria conta.
 - Piscinas, análises, estoques, aplicações e movimentações de uma conta desativada continuam no histórico. As FKs dessas tabelas para `Usuarios` são `RESTRICT`.
 - Conta desativada não entra, não renova sessão, não recebe vínculo e não aparece nas listagens de usuários. O e-mail fica livre para um novo cadastro.
 
@@ -85,7 +88,7 @@ Hardening aplicado (v1.4.1), documentado em detalhe no histórico de commits da 
 
 ### Débitos de segurança conhecidos (não implementados ainda)
 - Nenhum controller usa `[Authorize(Roles=...)]` de forma granular além do `Delete` de usuário — um `Perfil=Operador` autenticado consegue chamar qualquer endpoint de qualquer controller, inclusive ações que deveriam ser só de Administrador.
-- `AuditLogs` e `ConviteTokens` continuam com o e-mail de contas desativadas; a anonimização alcança só o cadastro (`Usuarios`).
+- `AuditLogs` continua com o e-mail de contas desativadas; a anonimização alcança o cadastro (`Usuarios`) e os convites recebidos (`ConviteTokens`).
 
 ## 6. API — mapa de controllers
 

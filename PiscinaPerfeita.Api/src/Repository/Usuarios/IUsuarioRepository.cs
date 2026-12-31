@@ -28,6 +28,11 @@ namespace PiscinaPerfeita.Api.Repository.Usuarios
 
         Task InvalidarPasswordResetTokens(Guid usuarioId);
 
+        // Precisa rodar antes de Anonimizar: usa o e-mail que ainda está na conta.
+        Task ApagarConvitesRecebidos(Guid usuarioId);
+
+        Task InvalidarConvitesEmitidos(Guid usuarioId);
+
         Task<bool> EstaExcluido(Guid id);
 
         Task<Usuario?> GetByEmail(string email);
