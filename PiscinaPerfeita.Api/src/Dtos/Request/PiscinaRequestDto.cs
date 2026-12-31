@@ -5,9 +5,6 @@ namespace PiscinaPerfeita.Api.Dtos.Request;
 
 public partial class PiscinaRequestDto
 {
-    [Required(ErrorMessage = "O campo UsuarioId é obrigatório.")]
-    public Guid UsuarioId { get; set; }
-
     public Guid LocalId { get; set; }
 
     [Required(ErrorMessage = "O campo Nome é obrigatório.")]

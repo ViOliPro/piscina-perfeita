@@ -105,13 +105,6 @@ namespace PiscinaPerfeita.Api.Controllers
         [Authorize(Policy = Policies.Editar)]
         public async Task<ActionResult<PiscinaResponseDto>> Update(Guid id, PiscinaRequestDto dto)
         {
-            if (dto.UsuarioId == Guid.Empty)
-            {
-                return BadRequest(
-                    new { message = "O ID do usuário é obrigatório e não pode ser vazio." }
-                );
-            }
-
             try
             {
                 var data = await _piscinasService.Update(id, dto);

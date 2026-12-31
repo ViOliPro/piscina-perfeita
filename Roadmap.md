@@ -123,6 +123,10 @@
 - [ ] Autenticação multifator (MFA) — opcional, priorizar para clientes empresariais.
 - [ x ] Refresh Token (renovação de sessão sem novo login).
 
+**Regras de negócio:**
+
+- [x] O responsável pela piscina é o usuário logado que a cadastrou; a edição mantém o responsável original.
+
 ### Versão 1.5.0 — Conciliação e Inventários Periódicos
 
 **Objetivo:** Mitigar perdas ou desvios de produtos.

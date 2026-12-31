@@ -82,13 +82,6 @@ export const PERMISSIONS = {
     EDIT: "hidrometro.edit",
     DELETE: "hidrometro.delete",
   },
-  // Permissão transversal (não é um módulo/tela) usada em formulários que
-  // ainda têm campo de seleção de usuário (ex.: "Responsável" em Piscinas).
-  // Só Administrador e SuperAdmin enxergam esse campo — Operador nunca
-  // visualiza nem seleciona outros usuários.
-  GERAL: {
-    VIEW_USUARIO_SELETOR: "geral.viewUsuarioSeletor",
-  },
 };
 
 export const USER_PERMISSIONS = {
