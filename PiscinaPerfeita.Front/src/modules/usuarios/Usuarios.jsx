@@ -59,7 +59,6 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
           email: "",
           role: String(ROLES.USER),
           senha: "",
-          cpf: "",
           perfil: String(PERFIS.VISUALIZADOR),
           localId: "",
         },
@@ -90,10 +89,9 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
       role: parseInt(form.role),
     };
     if (form.senha) dto.senhaHash = form.senha; // backend deve fazer o hash
-    // Cpf, Perfil e LocalId só existem no fluxo de criação (UsuarioRequestDto);
+    // Perfil e LocalId só existem no fluxo de criação (UsuarioRequestDto);
     // a edição usa UsuarioRequestUpdateDto, que não os possui.
     if (!isEdit) {
-      dto.cpf = form.cpf;
       dto.perfil = parseInt(form.perfil);
       if (form.localId) dto.localId = form.localId;
     }
@@ -147,17 +145,6 @@ function UsuarioForm({ initial, onSubmit, onCancel, loading }) {
             </span>
           )}
         </FormField>
-        {!isEdit && !ehConvite && (
-          <FormField label="CPF">
-            <input
-              type="text"
-              placeholder="000.000.000-00"
-              style={inputStyle}
-              value={form.cpf}
-              onChange={set("cpf")}
-            />
-          </FormField>
-        )}
         {!ehConvite && !credenciaisBloqueadas && (
           <FormField
             label={

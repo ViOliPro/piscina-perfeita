@@ -196,10 +196,10 @@ export const authService = {
       retry: false,
     }).then(fromApiAuth),
 
-  completarConviteGoogle: (idToken, cpf, aceiteTermos) =>
+  completarConviteGoogle: (idToken, aceiteTermos) =>
     post(
       API_ENDPOINTS.completarConviteGoogle,
-      toApiCompletarConviteGoogle({ idToken, cpf, aceiteTermos }),
+      toApiCompletarConviteGoogle({ idToken, aceiteTermos }),
       { retry: false },
     ).then(fromApiAuth),
 

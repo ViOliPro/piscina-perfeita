@@ -36,7 +36,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         Task<Usuario?> CompletarConviteGoogleAsync(
             string email,
             string nome,
-            string? cpf,
             bool aceiteTermos
         );
     }

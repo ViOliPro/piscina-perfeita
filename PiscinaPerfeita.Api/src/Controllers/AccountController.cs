@@ -220,7 +220,6 @@ namespace PiscinaPerfeita.Api.Controllers
         {
             var resultado = await _googleAuthService.CompletarCadastroAsync(
                 request.IdToken,
-                request.Cpf,
                 request.AceiteTermos
             );
             if (!resultado.Sucesso)

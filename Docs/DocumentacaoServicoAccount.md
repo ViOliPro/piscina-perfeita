@@ -113,7 +113,7 @@ A classe `GoogleAuthService` encapsula a autenticação com Google.
   - identifica convites pendentes;
   - retorna erro caso o usuário não tenha acesso liberado.
 
-- `CompletarCadastroAsync(string idToken, string? cpf, bool aceiteTermos)`
+- `CompletarCadastroAsync(string idToken, bool aceiteTermos)`
   - valida o Google token;
   - exige aceite dos termos para concluir o cadastro;
   - cria ou completa o convite do usuário;

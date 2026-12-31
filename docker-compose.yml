@@ -64,7 +64,6 @@ services:
       ADMIN_NAME: ${ADMIN_NAME:-Admin}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?defina ADMIN_EMAIL no .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
-      ADMIN_CPF: ${ADMIN_CPF:-}
       # Vazio = libera qualquer origem, mas só funciona com
       # ASPNETCORE_ENVIRONMENT=Development (ver acima). Em Production (padrão),
       # a API recusa subir se isso estiver vazio — defina com o(s)

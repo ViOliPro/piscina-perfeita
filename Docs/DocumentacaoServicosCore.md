@@ -68,6 +68,7 @@ Cria um usuário novo e também cria o vínculo `UsuarioLocal`.
 
 Regras relevantes:
 
+- o CPF não é pedido nem gravado, aqui e nos convites; se vier na requisição, é ignorado;
 - apenas `SuperAdmin` pode criar outro `SuperAdmin`;
 - um administrador comum cria usuários dentro do seu local atual;
 - o `SuperAdmin` pode definir vínculo direto com um local específico ou deixar o vínculo pendente.

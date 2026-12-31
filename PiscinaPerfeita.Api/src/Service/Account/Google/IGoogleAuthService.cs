@@ -6,7 +6,7 @@ namespace PiscinaPerfeita.Api.Service.Account.Google
     public interface IGoogleAuthService
     {
         Task<AuthResult> AutenticarAsync(string idToken);
-        Task<AuthResult> CompletarCadastroAsync(string idToken, string? cpf, bool aceiteTermos);
+        Task<AuthResult> CompletarCadastroAsync(string idToken, bool aceiteTermos);
     }
 
     public enum AuthErro

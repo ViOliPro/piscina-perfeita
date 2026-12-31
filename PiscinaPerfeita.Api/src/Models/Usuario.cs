@@ -20,6 +20,8 @@ namespace PiscinaPerfeita.Api.Models
         [Column("Email")]
         public string? Email { get; set; }
 
+        // Não é mais pedido em nenhum cadastro. A coluna guarda só o que contas
+        // antigas informaram, até a conta ser desativada.
         public string? Cpf { get; set; }
 
         public string? SenhaHash { get; set; }

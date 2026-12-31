@@ -34,6 +34,8 @@ O Piscina Perfeita é destinado a síndicos moradores e síndicos profissionais 
 
 **Convites:** o e-mail da pessoa convidada é guardado no registro do convite e usado para enviar o link de cadastro. Esse registro continua guardado depois que o convite é usado ou expira, e é apagado quando a conta desse e-mail é excluída.
 
+**CPF:** não pedimos o seu CPF. Contas antigas podem ter um CPF informado antes, que continua guardado até a exclusão da conta.
+
 ### 3.2 Dados gerados pelo uso do sistema
 
 | Dado                                                                        | Finalidade                                       |
@@ -72,7 +74,7 @@ Podemos utilizar prestadores de serviço estritamente técnicos, necessários pa
 
 ## 7. Por quanto tempo guardamos seus dados
 
-Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Quando a conta é excluída (seção 8), apagamos do cadastro o nome, o e-mail, o CPF e a senha, de forma irreversível. São mantidos:
+Mantemos seus dados enquanto sua conta estiver ativa e for necessário para prestar o serviço. Quando a conta é excluída (seção 8), apagamos do cadastro o nome, o e-mail, a senha e o CPF, se houver, de forma irreversível. São mantidos:
 
 - **Registros operacionais** (piscinas, análises de água, estoque, aplicações e movimentações), que fazem parte do histórico do condomínio e passam a aparecer como "Usuário removido".
 - **Registros de auditoria** (seção 3.2), que podem conter o e-mail, o endereço IP e a identificação do navegador usados antes da exclusão.

@@ -365,7 +365,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = dto.Nome,
                 Email = dto.Email,
-                Cpf = dto.Cpf,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(dto.SenhaHash),
                 Role = dto.Role,
             };
@@ -718,7 +717,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = dto.Nome,
                 Email = convite.Email,
-                Cpf = dto.Cpf,
                 SenhaHash = BCrypt.Net.BCrypt.HashPassword(dto.Senha),
                 Role = convite.Role,
                 TermosAceitosVersao = LegalConstants.VersaoTermosAtual,
@@ -803,7 +801,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
         public async Task<Usuario?> CompletarConviteGoogleAsync(
             string email,
             string nome,
-            string? cpf,
             bool aceiteTermos
         )
         {
@@ -833,7 +830,6 @@ namespace PiscinaPerfeita.Api.Service.Usuarios
             {
                 Nome = nome,
                 Email = email,
-                Cpf = cpf,
                 SenhaHash = null,
                 LoginGoogle = true,
                 Role = convite.Role,
