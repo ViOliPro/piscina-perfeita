@@ -42,11 +42,11 @@ Não há testes automatizados no repositório. Nada aqui foi executado; a revis�
 
 ### 3. Rate limit por IP pode ser burlado (Alta)
 
-- `Program.cs`: `Services.Configure<ForwardedHeadersOptions>` limpa `KnownIPNetworks` e `KnownProxies`. Com isso, o middleware aceita `X-Forwarded-For` vindo de qualquer cliente.
+- No commit revisado, `Program.cs` limpava `KnownIPNetworks` e `KnownProxies` em `ForwardedHeadersOptions`. Com isso, o middleware aceitava `X-Forwarded-For` vindo de qualquer cliente. A configuração atual está em `Extension/RateLimitConfig.cs` (ver situação abaixo).
 - `UseForwardedHeaders()` roda antes de `UseRateLimiter()`, e o limite usa `context.Connection.RemoteIpAddress`. Esse valor pode ser forjado com um header.
 - Consequência: a política `login` (5 por minuto em produção) e `auth-sensitive` (10 por minuto) podem ser burladas trocando o IP a cada requisição.
 
-**Correção sugerida:** configurar apenas o IP do proxy do Render/Caddy em `KnownProxies`/`KnownNetworks`, ou não confiar em `X-Forwarded-For` na política de rate limit. Se o Caddy estiver na frente, limitar a ele.
+**Situação:** não há lista de proxies confiáveis, porque o IP do proxy do Render muda e fixá-lo em `KnownProxies` travaria o login de todos. A API usa só o último valor de `X-Forwarded-For` (`ForwardLimit = 1`). Isso só impede a falsificação se o Render acrescentar o IP do cliente ao fim do header e se a API só for alcançável pelo proxy. **Em verificação:** o comportamento do Render ainda não foi confirmado.
 
 ### 4. Estoque sem controle de concorrência (Alta)
 
