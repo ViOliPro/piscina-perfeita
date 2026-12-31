@@ -49,6 +49,10 @@ Todos os controllers têm `[Authorize]` no nível de classe. Exceções explíci
 - Um `Usuario` nunca é apagado fisicamente. `DELETE /api/usuarios/{id}` depende de quem chama:
   - **Administrador:** remove todos os vínculos do usuário com o Local ativo e rotaciona o `security_stamp`. A conta e os outros Locais não mudam. O vínculo do Administrador Pai só o SuperAdmin remove.
   - **SuperAdmin:** desativa a conta de forma irreversível. O nome vira "Usuário removido"; e-mail, CPF e senha são apagados; `ExcluidoEm` é preenchido; vínculos, sessões, links de redefinição de senha e convites pendentes emitidos pela conta deixam de valer; os convites enviados ao e-mail dela são apagados. O SuperAdmin não pode desativar a própria conta.
+- `POST /api/usuarios/me/excluir`: a própria pessoa exclui a conta em "Meu perfil", com o mesmo efeito da desativação feita pelo SuperAdmin. Vale para qualquer perfil, com ou sem Local ativo, menos para o SuperAdmin (400).
+  - **Confirmação:** conta com senha gravada exige `senha` (a atual); conta sem senha, que entra só com o Google, exige `confirmacao` igual a `EXCLUIR`. Quem decide é a API, pela senha gravada; `possuiSenha`, em `GET /api/usuarios/me`, só diz à tela qual campo mostrar.
+  - **Único Administrador:** a exclusão é recusada (400) se, em algum Local em que a pessoa é Administradora ativa, não houver outra conta não excluída com vínculo ativo de Administrador. A checagem roda na transação da exclusão, com os Locais travados, para dois Administradores não se excluírem ao mesmo tempo.
+  - **Respostas:** 204 (e apaga o cookie de refresh); 400 para confirmação errada, SuperAdmin ou único Administrador; 429 acima do limite de tentativas. Senha errada não devolve 401, que o front trata como sessão expirada.
 - Piscinas, análises, estoques, aplicações e movimentações de uma conta desativada continuam no histórico. As FKs dessas tabelas para `Usuarios` são `RESTRICT`.
 - Conta desativada não entra, não renova sessão, não recebe vínculo e não aparece nas listagens de usuários. O e-mail fica livre para um novo cadastro.
 
@@ -79,7 +83,7 @@ A conversão de unidade (ex: produto cadastrado em L, aplicação lançada em mL
 Hardening aplicado (v1.4.1), documentado em detalhe no histórico de commits da branch `security/hardening-usuarios-cors-ratelimit`:
 
 - **CORS**: `AllowAnyOrigin` só é aceito com `ASPNETCORE_ENVIRONMENT=Development`. Fora disso, a API recusa subir se `Cors:AllowedOrigins` não estiver configurado (fail-fast em vez de abrir geral silenciosamente).
-- **Rate limiting**: fixed window no login — 5 tentativas/min em produção, 1000/min em Development. O limite é por IP do cliente, lido de `CF-Connecting-IP` (escrito pelo Cloudflare no Render e pelo Caddy no Docker Compose); a auditoria grava o mesmo IP.
+- **Rate limiting**: fixed window no login — 5 tentativas/min em produção, 1000/min em Development. A exclusão da própria conta usa a mesma política e divide a mesma contagem, porque também confere senha. O limite é por IP do cliente, lido de `CF-Connecting-IP` (escrito pelo Cloudflare no Render e pelo Caddy no Docker Compose); a auditoria grava o mesmo IP.
 - **JWT**: `RequireHttpsMetadata=true` fora de Development.
 - **Handler global de exceção**: qualquer erro não tratado retorna uma mensagem genérica ao cliente (nunca o detalhe interno/stack trace), logando o erro completo só no servidor.
 - **Headers de segurança**: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`.

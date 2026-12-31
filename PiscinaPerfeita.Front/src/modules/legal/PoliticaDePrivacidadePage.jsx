@@ -228,7 +228,8 @@ export default function PoliticaDePrivacidadePage() {
         <li>
           <strong>Registros de auditoria</strong> (seção 3.2), que podem
           conter o e-mail, o endereço IP e a identificação do navegador
-          usados antes da exclusão.
+          usados até a exclusão, inclusive no próprio pedido feito dentro do
+          sistema.
         </li>
       </ul>
       <p style={pStyle}>
@@ -238,16 +239,21 @@ export default function PoliticaDePrivacidadePage() {
 
       <h2 style={h2Style}>8. Seus direitos como titular dos dados</h2>
       <p style={pStyle}>
-        Você pode, mediante solicitação ao e-mail de contato:
+        Você pode, dentro do sistema ou mediante solicitação ao e-mail de
+        contato:
       </p>
       <ul style={ulStyle}>
         <li>
-          <strong>Solicitar a exclusão da sua conta</strong> e dos dados
-          pessoais do cadastro (a seção 7 explica o que é mantido).
+          <strong>Excluir a sua conta</strong> e os dados pessoais do
+          cadastro (a seção 7 explica o que é mantido). No sistema, use a
+          opção &quot;Excluir minha conta&quot;, em &quot;Meu perfil&quot;.
+          Se você for o único Administrador de um condomínio ou o
+          administrador geral do serviço, a exclusão só é feita mediante
+          solicitação.
         </li>
         <li>
-          <strong>Solicitar a correção/alteração de dados</strong>{" "}
-          incorretos ou desatualizados.
+          <strong>Corrigir ou alterar dados</strong> incorretos ou
+          desatualizados.
         </li>
       </ul>
       <p style={pStyle}>
